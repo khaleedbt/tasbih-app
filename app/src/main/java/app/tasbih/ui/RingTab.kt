@@ -95,7 +95,7 @@ fun RingTab(controller: RingController) {
                     Switch(checked = settings.autoAck, onCheckedChange = controller::setAutoAck)
                 }
                 Text(
-                    "Штатный обмен: на каждый новый Q07 отправляется P07 с его tick. Повторный tick не подтверждается.",
+                    "Штатный обмен: на каждый новый Q07 отправляется P07 с его tick. Повтор того же сообщения не подтверждается.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = { confirmP07Zero = true }, enabled = ready) { Text("Эксперимент: P07 с tick 0") }
@@ -111,7 +111,7 @@ fun RingTab(controller: RingController) {
                 KeyValue("Счётчик", c?.count?.toString())
                 KeyValue("tick", c?.tick, mono = true)
                 KeyValue("Канал", c?.channel)
-                KeyValue("Сессия", c?.session, mono = true)
+                KeyValue("За день", c?.dailyTotal?.toString())
                 KeyValue("Форма", c?.let { if (it.isShort) "короткая" else "полная" })
                 KeyValue("Время", latest.counterAtMs?.let { TIME.format(Date(it)) })
                 c?.let {
@@ -124,15 +124,19 @@ fun RingTab(controller: RingController) {
 
         // ---------------------------------------------------------- раскладка Q07
         item {
-            SectionCard("Раскладка полей Q07 (предположение)") {
-                Text(
-                    "Индексы считаются после кода и метки времени. Сверьте с полями последнего Q07 при нажатиях на кольце.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            SectionCard("Раскладка полей Q07") {
                 val l = settings.q07Layout
+                val isDefault = l == app.tasbih.protocol.Q07Layout()
+                Text(
+                    if (isDefault) "По умолчанию: как в iQIBLA Life 2.10.1, подтверждено на Zikr Ring Lite 1.1.7."
+                    else "Изменена вручную. Индексы считаются после кода и метки времени.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isDefault) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                )
                 Stepper("tick", l.tickIndex, -1, 9) { controller.setLayout(l.copy(tickIndex = it)) }
                 Stepper("счётчик", l.countIndex, 0, 9) { controller.setLayout(l.copy(countIndex = it)) }
                 Stepper("канал", l.channelIndex, -1, 9) { controller.setLayout(l.copy(channelIndex = it)) }
+                if (!isDefault) OutlinedButton(onClick = controller::resetLayout) { Text("По умолчанию") }
             }
         }
 
@@ -140,13 +144,20 @@ fun RingTab(controller: RingController) {
         item {
             SectionCard("Ответы кольца") {
                 val info = latest.deviceInfo
-                KeyValue("Батарея (Q02)", info?.batteryPercent?.let { "$it %" })
+                KeyValue("Батарея (Q02)", info?.batteryLevel?.let { "$it из 3" + (info.voltageMv?.let { mv -> ", $mv мВ" } ?: "") })
+                KeyValue("Зарядка", info?.charging?.let { when (it) { 0 -> "нет"; 1 -> "идёт"; 2 -> "заряжено"; else -> it.toString() } })
                 KeyValue("Версия (Q02)", info?.version)
                 info?.let { IndexedFields(it.raw.payload) }
+                latest.snapshot?.let { KeyValue("Счёт (Q12)", it.count?.toString()) }
                 Text("Q12 — снимок счётчиков", fontWeight = FontWeight.SemiBold)
                 latest.snapshot?.let { IndexedFields(it.raw.payload) } ?: Text("—")
                 Text("Q13 — настройки и возможности", fontWeight = FontWeight.SemiBold)
                 latest.capabilities?.let { IndexedFields(it.raw.payload) } ?: Text("—")
+                latest.recordClosed?.let {
+                    Text("Q06 — последняя закрытая запись", fontWeight = FontWeight.SemiBold)
+                    KeyValue("Итог", it.count?.toString())
+                    KeyValue("Время", "${it.start ?: "?"} → ${it.end ?: "?"}", mono = true)
+                }
                 if (latest.taskReply != null) {
                     Text("Q19 — ответ на настройку задания", fontWeight = FontWeight.SemiBold)
                     IndexedFields(latest.taskReply!!.raw.payload)
@@ -245,7 +256,7 @@ private fun CounterCard(controller: RingController, s: CounterTracker.State, las
         KeyValue("Канал", s.channel)
         if (s.status == CounterTracker.Status.WAITING_BASELINE) {
             Text(
-                "Первое показание кольца станет точкой отсчёта и в прогресс не войдёт.",
+                "Точкой отсчёта станет текущий счёт из Q12 (запрашивается при подключении) или первый Q07.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

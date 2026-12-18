@@ -37,6 +37,13 @@ class AckPolicyTest {
         assertEquals(Decision.Send, p.decide("4", 1_050, true))
     }
 
+    /** На кольце tick постоянен в пределах записи: подтверждаем каждое новое сообщение. */
+    @Test fun sameTickDifferentCountIsAcked() {
+        assertEquals(Decision.Send, p.decide("8866807", 0, true, key = "8866807|1"))
+        assertEquals(Decision.Send, p.decide("8866807", 100, true, key = "8866807|2"))
+        assertTrue(p.decide("8866807", 150, true, key = "8866807|2") is Decision.Skip)
+    }
+
     @Test fun resetAllowsSameTickAgain() {
         p.decide("1", 0, true)
         p.reset()

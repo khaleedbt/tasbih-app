@@ -15,28 +15,42 @@ class RingMessageParserTest {
     /** Реальная строка с Zikr Ring Lite 1.1.7. */
     @Test fun realQ07FromRing() {
         val m = parse("Q07,0014,8866807,0,0") as RingMessage.CounterUpdate
-        assertEquals("0014", m.tick)
         assertEquals(14L, m.count)
-        assertEquals("8866807", m.session)
+        assertEquals("8866807", m.tick)
+        assertEquals(0, m.taskStatus)
+        assertEquals(0L, m.taskCount)
         assertNull(m.channel)
+        assertNull(m.dailyTotal)
         assertNull(m.raw.timestamp)
         assertEquals(false, m.isShort)
         assertTrue(m.problems.isEmpty())
     }
 
-    @Test fun realQ07ZeroAfterSessionEnd() {
+    @Test fun realQ07ZeroAfterRecordClosed() {
         val m = parse("Q07,0000,8690497,0,0") as RingMessage.CounterUpdate
         assertEquals(0L, m.count)
-        assertEquals("0000", m.tick)
+        assertEquals("8690497", m.tick)
     }
 
-    @Test fun fullQ07WithTimestampAndChannelLayout() {
-        val layout = Q07Layout(tickIndex = 0, countIndex = 1, channelIndex = 2, sessionIndex = -1)
+    /** Полная форма по iQIBLA Life 2.10.1: задание, итог за день, канал, номер. */
+    @Test fun fullQ07WithAllOptionalFields() {
+        val m = parse("Q07,0037,9086447,2,0012,9086000,20261219015100,0450,1,3") as RingMessage.CounterUpdate
+        assertEquals(37L, m.count)
+        assertEquals("9086447", m.tick)
+        assertEquals(2, m.taskStatus)
+        assertEquals(12L, m.taskCount)
+        assertEquals(450L, m.dailyTotal)
+        assertEquals("1", m.channel)
+        assertTrue(m.problems.isEmpty())
+    }
+
+    @Test fun q07WithCustomLayoutAndTimestamp() {
+        val layout = Q07Layout(tickIndex = 0, countIndex = 1, channelIndex = 2)
         val m = parse("Q07,$ts,15,37,1", layout) as RingMessage.CounterUpdate
         assertEquals("15", m.tick)
         assertEquals(37L, m.count)
         assertEquals("1", m.channel)
-        assertNull(m.session)
+        assertNull(m.taskStatus)
         assertEquals(ts, m.raw.timestamp)
         assertTrue(m.problems.isEmpty())
     }
@@ -61,9 +75,10 @@ class RingMessageParserTest {
     }
 
     @Test fun q07WithBadNumberDoesNotThrow() {
-        val m = parse("Q07,abc,8866807,0,0") as RingMessage.CounterUpdate
+        val m = parse("Q07,abc,8866807,x,0") as RingMessage.CounterUpdate
         assertNull(m.count)
-        assertEquals("abc", m.tick)
+        assertNull(m.taskStatus)
+        assertEquals("8866807", m.tick)
         assertTrue(m.problems.any { "не число" in it })
     }
 
@@ -79,29 +94,42 @@ class RingMessageParserTest {
     }
 
     @Test fun q07CustomLayout() {
-        val m = parse("Q07,$ts,2,37,15", Q07Layout(tickIndex = 2, countIndex = 1, channelIndex = 0, sessionIndex = -1)) as RingMessage.CounterUpdate
+        val m = parse("Q07,$ts,2,37,15", Q07Layout(tickIndex = 2, countIndex = 1, channelIndex = 0)) as RingMessage.CounterUpdate
         assertEquals("15", m.tick)
         assertEquals(37L, m.count)
         assertEquals("2", m.channel)
     }
 
     @Test fun q07MissingCountFieldForLayout() {
-        val m = parse("Q07,$ts,15,37", Q07Layout(countIndex = 5)) as RingMessage.CounterUpdate
+        val m = parse("Q07,0014,8866807", Q07Layout(countIndex = 5)) as RingMessage.CounterUpdate
         assertNull(m.count)
         assertTrue(m.problems.isNotEmpty())
     }
 
     // --- Q12
 
-    @Test fun fullQ12() {
-        val m = parse("Q12,$ts,10,0,250") as RingMessage.CounterSnapshot
-        assertEquals(listOf(10L, 0L, 250L), m.values)
+    /** Реальная строка: 0 непереданных, текущий счёт 1, счёт задания 0. */
+    @Test fun realQ12FromRing() {
+        val m = parse("Q12,0,1,0") as RingMessage.CounterSnapshot
+        assertEquals(listOf(0L, 1L, 0L), m.values)
+        assertEquals(0L, m.unsentRecords)
+        assertEquals(1L, m.count)
+        assertEquals(0L, m.taskCount)
         assertTrue(m.problems.isEmpty())
+    }
+
+    @Test fun fullQ12() {
+        val m = parse("Q12,2,37,5,450,1,3") as RingMessage.CounterSnapshot
+        assertEquals(2L, m.unsentRecords)
+        assertEquals(37L, m.count)
+        assertEquals(5L, m.taskCount)
     }
 
     @Test fun shortQ12() {
         val m = parse("Q12,5") as RingMessage.CounterSnapshot
         assertEquals(listOf(5L), m.values)
+        assertEquals(5L, m.unsentRecords)
+        assertNull(m.count)
     }
 
     @Test fun q12WithGarbageAndEmptyFields() {
@@ -118,17 +146,57 @@ class RingMessageParserTest {
 
     // --- прочее
 
-    @Test fun q02BatteryAndVersion() {
-        val m = parse("Q02,$ts,87,V2.10.1") as RingMessage.DeviceInfo
-        assertEquals(87, m.batteryPercent)
-        assertEquals("V2.10.1", m.version)
+    /** Реальная строка с кольца. */
+    @Test fun realQ02FromRing() {
+        val m = parse("Q02,0,3,320,2024/08/15 19:45,4156,1.1.7") as RingMessage.DeviceInfo
+        assertEquals(0, m.charging)
+        assertEquals(3, m.batteryLevel)
+        assertEquals("320", m.build)
+        assertEquals("2024/08/15 19:45", m.buildTime)
+        assertEquals(4156, m.voltageMv)
+        assertEquals("1.1.7", m.version)
+        assertTrue(m.problems.isEmpty())
+    }
+
+    @Test fun q02WithoutVersionNameUsesBuild() {
+        val m = parse("Q02,1,2,320,2024/08/15 19:45,4000") as RingMessage.DeviceInfo
+        assertEquals("320", m.version)
+        assertEquals(1, m.charging)
     }
 
     @Test fun q02Missing() {
         val m = parse("Q02") as RingMessage.DeviceInfo
-        assertNull(m.batteryPercent)
+        assertNull(m.batteryLevel)
         assertNull(m.version)
-        assertEquals(2, m.problems.size)
+        assertTrue(m.problems.size >= 2)
+    }
+
+    @Test fun realQ06FromRing() {
+        val m = parse("Q06,20261219014732,20261219015108,0015,8866807,1") as RingMessage.RecordClosed
+        assertEquals("20261219014732", m.start)
+        assertEquals("20261219015108", m.end)
+        assertEquals(15L, m.count)
+        assertEquals("8866807", m.tick)
+        assertEquals(1, m.endFlag)
+        assertTrue(m.problems.isEmpty())
+    }
+
+    @Test fun shortQ06DoesNotThrow() {
+        val m = parse("Q06,2026") as RingMessage.RecordClosed
+        assertNull(m.count)
+        assertTrue(m.problems.isNotEmpty())
+    }
+
+    @Test fun realQ13FromRing() {
+        val m = parse("Q13,1,1#20261219003417,120#10:00#22:00,0,11,1,0,10000,1000,06:08#12:31#15:04#17:22#18:49#,231101") as RingMessage.Capabilities
+        assertEquals(true, m.supportsTasks)
+        assertEquals(0, m.taskStatus)
+        assertEquals(10000L, m.goal)
+        assertEquals("231101", m.protocolVersion)
+    }
+
+    @Test fun r01IsTimeSyncRequest() {
+        assertTrue(parse("R01") is RingMessage.TimeSyncRequest)
     }
 
     @Test fun q13AndQ19() {

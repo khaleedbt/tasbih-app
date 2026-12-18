@@ -32,10 +32,12 @@ object RingMessageParser {
         return try {
             when (raw.code) {
                 "Q02" -> parseDeviceInfo(raw)
+                "Q06" -> parseRecordClosed(raw)
                 "Q07" -> parseCounter(raw, layout)
                 "Q12" -> parseSnapshot(raw)
-                "Q13" -> RingMessage.Capabilities(raw)
+                "Q13" -> parseCapabilities(raw)
                 "Q19" -> RingMessage.TaskReply(raw)
+                "R01" -> RingMessage.TimeSyncRequest(raw)
                 else -> RingMessage.Unknown(raw)
             }
         } catch (e: RuntimeException) {
@@ -44,55 +46,107 @@ object RingMessageParser {
         }
     }
 
+    // ------------------------------------------------------------------ поля
+
+    private class Fields(private val raw: RawMessage, val problems: MutableList<String> = mutableListOf()) {
+        val p get() = raw.payload
+        fun str(i: Int): String? = p.getOrNull(i)?.takeIf { it.isNotEmpty() }
+
+        fun long(i: Int, name: String, required: Boolean = false): Long? {
+            val f = p.getOrNull(i)
+            if (f == null) {
+                if (required) problems += "Нет поля «$name» (индекс $i)"
+                return null
+            }
+            val v = f.toLongOrNull()
+            when {
+                v == null -> problems += "Поле «$name» не число: «${f.take(20)}»"
+                v < 0 -> problems += "Поле «$name» отрицательное: $v"
+            }
+            return v?.takeIf { it >= 0 }
+        }
+
+        fun int(i: Int, name: String, required: Boolean = false): Int? =
+            long(i, name, required)?.takeIf { it <= Int.MAX_VALUE }?.toInt()
+    }
+
     private fun parseDeviceInfo(raw: RawMessage): RingMessage.DeviceInfo {
-        val problems = mutableListOf<String>()
-        val battery = raw.payload.firstNotNullOfOrNull { f -> f.toIntOrNull()?.takeIf { it in 0..100 } }
-        val version = raw.payload.firstOrNull { f -> f.any { it.isLetter() } || '.' in f }
-        if (battery == null) problems += "Не найдено поле батареи (целое 0–100)"
-        if (version == null) problems += "Не найдено поле версии"
-        return RingMessage.DeviceInfo(raw, battery, version, problems)
+        val f = Fields(raw)
+        val charging = f.int(0, "зарядка", required = true)
+        val level = f.int(1, "уровень батареи", required = true)
+        if (level != null && level > 3) f.problems += "Уровень батареи $level вне ожидаемых 0–3"
+        val build = f.str(2)
+        val buildTime = f.str(3)
+        val voltage = f.int(4, "напряжение")
+        // Штатное приложение: если поля версии нет, версией считается номер сборки.
+        val version = f.str(5) ?: build
+        if (version == null) f.problems += "Нет поля версии"
+        return RingMessage.DeviceInfo(raw, charging, level, build, buildTime, voltage, version, f.problems)
     }
 
     private fun parseCounter(raw: RawMessage, layout: Q07Layout): RingMessage.CounterUpdate {
-        val problems = mutableListOf<String>()
+        val f = Fields(raw)
         val p = raw.payload
         if (p.isEmpty()) {
-            problems += "Q07 без полей"
-            return RingMessage.CounterUpdate(raw, null, null, null, isShort = true, problems = problems)
+            f.problems += "Q07 без полей"
+            return RingMessage.CounterUpdate(raw, null, null, null, isShort = true, problems = f.problems)
         }
         if (p.size == 1) {
-            val count = parseCount(p[0], problems)
-            return RingMessage.CounterUpdate(raw, null, count, null, isShort = true, problems = problems)
+            val count = f.long(0, "счётчик")
+            return RingMessage.CounterUpdate(raw, null, count, null, isShort = true, problems = f.problems)
         }
-        val tick = p.getOrNull(layout.tickIndex)?.takeIf { it.isNotEmpty() }
-        if (layout.tickIndex >= 0 && tick == null) problems += "Нет поля tick (индекс ${layout.tickIndex})"
-        val countField = p.getOrNull(layout.countIndex)
-        val count = if (countField == null) {
-            if (layout.countIndex >= 0) problems += "Нет поля счётчика (индекс ${layout.countIndex})"
-            null
-        } else {
-            parseCount(countField, problems)
-        }
-        val channel = if (layout.channelIndex >= 0) p.getOrNull(layout.channelIndex)?.takeIf { it.isNotEmpty() } else null
-        val session = if (layout.sessionIndex >= 0) p.getOrNull(layout.sessionIndex)?.takeIf { it.isNotEmpty() } else null
-        return RingMessage.CounterUpdate(raw, tick, count, channel, session, isShort = false, problems = problems)
+        val tick = if (layout.tickIndex >= 0) f.str(layout.tickIndex) else null
+        if (layout.tickIndex >= 0 && tick == null) f.problems += "Нет поля tick (индекс ${layout.tickIndex})"
+        val count = if (layout.countIndex >= 0) f.long(layout.countIndex, "счётчик", required = true) else null
+        val channel = if (layout.channelIndex >= 0) f.str(layout.channelIndex) else null
+        val defaultLayout = layout == Q07Layout()
+        return RingMessage.CounterUpdate(
+            raw, tick, count, channel, isShort = false,
+            taskStatus = if (defaultLayout) f.int(2, "статус задания") else null,
+            taskCount = if (defaultLayout) f.long(3, "счёт задания") else null,
+            dailyTotal = if (defaultLayout) f.long(6, "итог за день") else null,
+            problems = f.problems,
+        )
     }
 
-    private fun parseCount(field: String, problems: MutableList<String>): Long? {
-        val value = field.toLongOrNull()
-        when {
-            value == null -> problems += "Счётчик не число: «${field.take(20)}»"
-            value < 0 -> problems += "Отрицательный счётчик: $value"
-        }
-        return value?.takeIf { it >= 0 }
+    private fun parseRecordClosed(raw: RawMessage): RingMessage.RecordClosed {
+        val f = Fields(raw)
+        if (raw.payload.size < 4) f.problems += "Q06: ожидалось не меньше 4 полей, есть ${raw.payload.size}"
+        return RingMessage.RecordClosed(
+            raw,
+            start = f.str(0),
+            end = f.str(1),
+            count = f.long(2, "итог"),
+            tick = f.str(3),
+            endFlag = f.int(4, "флаг завершения"),
+            problems = f.problems,
+        )
     }
 
     private fun parseSnapshot(raw: RawMessage): RingMessage.CounterSnapshot {
-        val problems = mutableListOf<String>()
-        val values = raw.payload.mapIndexed { i, f ->
-            f.toLongOrNull().also { if (it == null) problems += "Поле $i не число: «${f.take(20)}»" }
+        val f = Fields(raw)
+        val values = raw.payload.mapIndexed { i, s ->
+            s.toLongOrNull().also { if (it == null) f.problems += "Поле $i не число: «${s.take(20)}»" }
         }
-        if (values.isEmpty()) problems += "Q12 без полей"
-        return RingMessage.CounterSnapshot(raw, values, problems)
+        if (values.isEmpty()) f.problems += "Q12 без полей"
+        return RingMessage.CounterSnapshot(
+            raw, values,
+            unsentRecords = values.getOrNull(0),
+            count = values.getOrNull(1),
+            taskCount = values.getOrNull(2),
+            problems = f.problems,
+        )
+    }
+
+    private fun parseCapabilities(raw: RawMessage): RingMessage.Capabilities {
+        val f = Fields(raw)
+        return RingMessage.Capabilities(
+            raw,
+            supportsTasks = f.str(5)?.let { it == "1" },
+            taskStatus = f.int(6, "статус задания"),
+            goal = f.long(7, "цель"),
+            protocolVersion = f.str(10),
+            problems = f.problems,
+        )
     }
 }

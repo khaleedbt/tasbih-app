@@ -9,47 +9,88 @@ data class RawMessage(
     val payload: List<String>,
 )
 
+/**
+ * Сообщения кольца. Раскладка полей — по разбору iQIBLA Life 2.10.1 (класс RingCommandParser)
+ * и проверке на Zikr Ring Lite 1.1.7, см. docs/iqibla-protocol.md.
+ */
 sealed interface RingMessage {
     val raw: RawMessage
     /** Проблемы разбора: некорректные числа, отсутствующие поля. Не мешают работе. */
     val problems: List<String>
 
-    /** Q02: батарея и версия. Положение полей угадывается эвристикой. */
+    /** Q02: `Q02,<зарядка>,<уровень 0–3>,<сборка>,<время сборки>,<напряжение мВ>,<версия>`. */
     data class DeviceInfo(
         override val raw: RawMessage,
-        val batteryPercent: Int?,
+        /** 0 — не заряжается, 1 — заряжается, 2 — заряжено. */
+        val charging: Int?,
+        /** Уровень батареи в делениях 0–3 (в штатном приложении — иконки ring_battery_0…3). */
+        val batteryLevel: Int?,
+        val build: String?,
+        val buildTime: String?,
+        val voltageMv: Int?,
         val version: String?,
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
-    /** Q07: текущее (абсолютное) значение счётчика. */
+    /**
+     * Q07: текущий счёт.
+     * `Q07,<счёт>,<tick>,<статус задания>,<счёт задания>[,<tick задания>,<начало задания>,
+     * <итог за день>,<канал>,<номер>]`. tick — идентификатор записи счёта (время в мс по часам кольца).
+     */
     data class CounterUpdate(
         override val raw: RawMessage,
         val tick: String?,
         val count: Long?,
         val channel: String?,
-        /** Идентификатор сессии кольца (меняется при новой сессии). */
-        val session: String? = null,
         /** Короткая форма: одно поле — только значение счётчика, без tick. */
         val isShort: Boolean,
+        val taskStatus: Int? = null,
+        val taskCount: Long? = null,
+        val dailyTotal: Long? = null,
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
-    /** Q12: снимок состояния счётчиков. Значения в порядке следования полей. */
+    /** Q06: закрытая запись счёта. `Q06,<начало>,<конец>,<итог>,<tick>,<флаг завершения>[,<канал>]`. */
+    data class RecordClosed(
+        override val raw: RawMessage,
+        val start: String?,
+        val end: String?,
+        val count: Long?,
+        val tick: String?,
+        val endFlag: Int?,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
+    /**
+     * Q12: `Q12,<непереданных записей>,<текущий счёт>,<счёт задания>[,<итог за день>,<канал>,<номер>]`.
+     */
     data class CounterSnapshot(
         override val raw: RawMessage,
         val values: List<Long?>,
+        val unsentRecords: Long?,
+        val count: Long?,
+        val taskCount: Long?,
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
-    /** Q13: настройки и возможности. Смысл полей пока не подтверждён. */
+    /** Q13: настройки устройства (ориентация, напоминания, яркость, язык, задания, …). */
     data class Capabilities(
         override val raw: RawMessage,
+        val supportsTasks: Boolean? = null,
+        val taskStatus: Int? = null,
+        val goal: Long? = null,
+        val protocolVersion: String? = null,
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
     /** Q19: ответ на настройку задания (не завершение зикра). */
     data class TaskReply(
+        override val raw: RawMessage,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
+    /** R01: кольцо просит синхронизировать время (штатно — P01). */
+    data class TimeSyncRequest(
         override val raw: RawMessage,
         override val problems: List<String> = emptyList(),
     ) : RingMessage
@@ -67,16 +108,12 @@ sealed interface RingMessage {
 }
 
 /**
- * Где в полезных полях Q07 лежат tick, значение счётчика, сессия и канал.
+ * Где в полезных полях Q07 лежат tick, значение счётчика и канал.
  * Индексы считаются после кода и метки времени. -1 — поля нет.
- *
- * По умолчанию — как на Zikr Ring Lite, прошивка 1.1.7 (проверено 2026-12-19):
- * `Q07,<счётчик 0001>,<id сессии>,0,0`. Счётчик и tick — одно поле:
- * штатный P07 возвращает его же. Смысл двух последних полей неизвестен.
+ * По умолчанию — как в iQIBLA Life 2.10.1; подтверждено на Zikr Ring Lite 1.1.7.
  */
 data class Q07Layout(
-    val tickIndex: Int = 0,
+    val tickIndex: Int = 1,
     val countIndex: Int = 0,
-    val channelIndex: Int = -1,
-    val sessionIndex: Int = 1,
+    val channelIndex: Int = 7,
 )

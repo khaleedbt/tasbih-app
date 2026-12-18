@@ -24,9 +24,10 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 class SettingsRepository(private val context: Context) {
     private object Keys {
         val autoAck = booleanPreferencesKey("auto_ack")
-        val tick = intPreferencesKey("q07_tick_index")
-        val count = intPreferencesKey("q07_count_index")
-        val channel = intPreferencesKey("q07_channel_index")
+        // v2: раскладка по iQIBLA Life 2.10.1. Сохранённые ранее (v1) значения не применяются.
+        val tick = intPreferencesKey("q07_v2_tick_index")
+        val count = intPreferencesKey("q07_v2_count_index")
+        val channel = intPreferencesKey("q07_v2_channel_index")
         val lastAddress = stringPreferencesKey("last_address")
         val lastName = stringPreferencesKey("last_name")
     }
@@ -53,6 +54,12 @@ class SettingsRepository(private val context: Context) {
         it[Keys.tick] = layout.tickIndex
         it[Keys.count] = layout.countIndex
         it[Keys.channel] = layout.channelIndex
+    }
+
+    suspend fun resetLayout() = context.dataStore.edit {
+        it.remove(Keys.tick)
+        it.remove(Keys.count)
+        it.remove(Keys.channel)
     }
 
     suspend fun setLastDevice(address: String, name: String?) = context.dataStore.edit {

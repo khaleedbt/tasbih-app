@@ -39,6 +39,7 @@ data class LatestMessages(
     val snapshot: RingMessage.CounterSnapshot? = null,
     val capabilities: RingMessage.Capabilities? = null,
     val taskReply: RingMessage.TaskReply? = null,
+    val recordClosed: RingMessage.RecordClosed? = null,
     val q07Received: Int = 0,
     val unknownCount: Int = 0,
     val malformedCount: Int = 0,
@@ -105,7 +106,7 @@ class RingController(
             var previous = LinkPhase.IDLE
             link.collect { s ->
                 if (previous == LinkPhase.READY && s.phase != LinkPhase.READY) onLinkLost()
-                if (s.phase == LinkPhase.READY && previous != LinkPhase.READY) ackPolicy.reset()
+                if (s.phase == LinkPhase.READY && previous != LinkPhase.READY) onLinkReady()
                 previous = s.phase
             }
         }
@@ -174,6 +175,10 @@ class RingController(
         scope.launch { settingsRepo.setLayout(layout) }
     }
 
+    fun resetLayout() {
+        scope.launch { settingsRepo.resetLayout() }
+    }
+
     fun resumeCounting() = withTracker {
         tracker.resume()
         log.info(LogSource.APP, "Подсчёт продолжен с новой точки отсчёта: ${tracker.state.baseline ?: "следующее показание"}")
@@ -197,7 +202,7 @@ class RingController(
             appendLine("Режим: ${if (_mode.value == TransportKind.BLE) "кольцо (BLE)" else "ИМИТАТОР — данные не от кольца"}")
             appendLine("Телефон: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
             appendLine("Устройство: ${s.name ?: "?"} ${s.address ?: "?"}; состояние: ${s.phase.title}; MTU ${mtu.value}")
-            appendLine("Версия (Q02): ${l.deviceInfo?.version ?: "?"}, батарея: ${l.deviceInfo?.batteryPercent ?: "?"}")
+            appendLine("Версия (Q02): ${l.deviceInfo?.version ?: "?"}, батарея: ${l.deviceInfo?.batteryLevel ?: "?"}/3, ${l.deviceInfo?.voltageMv ?: "?"} мВ")
             appendLine("Автоответ P07: ${st.autoAck}; раскладка Q07: tick=${st.q07Layout.tickIndex}, count=${st.q07Layout.countIndex}, channel=${st.q07Layout.channelIndex}")
             appendLine("Подсчёт: ${_trackerState.value}")
             appendLine("Сервисы:")
@@ -223,16 +228,44 @@ class RingController(
         when (msg) {
             is RingMessage.DeviceInfo -> {
                 _latest.value = _latest.value.copy(deviceInfo = msg)
-                log.add(LogKind.PARSED, src, "Q02: батарея ${msg.batteryPercent ?: "?"}%, версия ${msg.version ?: "?"}")
+                log.add(
+                    LogKind.PARSED, src,
+                    "Q02: батарея ${msg.batteryLevel ?: "?"}/3, ${chargingText(msg.charging)}, ${msg.voltageMv ?: "?"} мВ, версия ${msg.version ?: "?"}",
+                )
             }
             is RingMessage.CounterUpdate -> onCounter(src, msg)
+            is RingMessage.RecordClosed -> {
+                _latest.value = _latest.value.copy(recordClosed = msg)
+                log.add(LogKind.PARSED, src, "Q06: запись закрыта, ${msg.start} → ${msg.end}, итог ${msg.count ?: "?"}, tick ${msg.tick ?: "?"}, флаг ${msg.endFlag ?: "?"}")
+                // После P12 кольцо присылает и старые, не выгруженные записи. Закрытием текущей
+                // считаем только Q06 с tick текущего Q07. P06 (выгрузку) не шлём: записи нужны iQIBLA Life.
+                val currentTick = _latest.value.counter?.tick
+                if (msg.tick != null && msg.tick == currentTick) {
+                    tracker.onRecordClosed()
+                    _trackerState.value = tracker.state
+                    log.add(LogKind.PARSED, src, "Это текущая запись: следующее обнуление счётчика — штатное")
+                } else {
+                    log.add(LogKind.PARSED, src, "Это сохранённая ранее запись, на подсчёт не влияет")
+                }
+            }
             is RingMessage.CounterSnapshot -> {
                 _latest.value = _latest.value.copy(snapshot = msg)
-                log.add(LogKind.PARSED, src, "Q12: значения ${msg.values.joinToString { it?.toString() ?: "?" }}")
+                log.add(LogKind.PARSED, src, "Q12: непереданных записей ${msg.unsentRecords ?: "?"}, текущий счёт ${msg.count ?: "?"}, счёт задания ${msg.taskCount ?: "?"}")
+                // Q12 даёт исходное значение до первого нажатия.
+                val count = msg.count
+                if (count != null && tracker.state.status == CounterTracker.Status.WAITING_BASELINE) {
+                    val event = tracker.onReading(CounterReading(count, null))
+                    _trackerState.value = tracker.state
+                    log.add(LogKind.PARSED, src, "Подсчёт (из Q12): ${describe(event)}")
+                }
             }
             is RingMessage.Capabilities -> {
                 _latest.value = _latest.value.copy(capabilities = msg)
-                log.add(LogKind.PARSED, src, "Q13: поля ${msg.raw.payload}")
+                log.add(LogKind.PARSED, src, "Q13: задания ${msg.supportsTasks ?: "?"}, цель ${msg.goal ?: "?"}, версия протокола ${msg.protocolVersion ?: "?"}")
+            }
+            is RingMessage.TimeSyncRequest -> {
+                // Штатно отвечают P01 с часовым поясом и координатами; координаты не отправляем.
+                log.add(LogKind.PARSED, src, "R01: кольцо просит синхронизацию времени (P01 не реализован)")
             }
             is RingMessage.TaskReply -> {
                 _latest.value = _latest.value.copy(taskReply = msg)
@@ -256,19 +289,38 @@ class RingController(
         )
         log.add(
             LogKind.PARSED, src,
-            "Q07${if (msg.isShort) " (короткий)" else ""}: счётчик ${msg.count ?: "?"}, tick ${msg.tick ?: "—"}, сессия ${msg.session ?: "—"}, канал ${msg.channel ?: "—"}",
+            "Q07${if (msg.isShort) " (короткий)" else ""}: счётчик ${msg.count ?: "?"}, tick ${msg.tick ?: "—"}, канал ${msg.channel ?: "—"}" +
+                (msg.dailyTotal?.let { ", за день $it" } ?: ""),
         )
         msg.count?.let { count ->
             val event = tracker.onReading(CounterReading(count, msg.channel))
             _trackerState.value = tracker.state
             log.add(LogKind.PARSED, src, "Подсчёт: ${describe(event)}")
         }
-        when (val d = ackPolicy.decide(msg.tick, System.currentTimeMillis(), settings.value.autoAck)) {
+        val key = "${msg.tick}|${msg.count}"
+        when (val d = ackPolicy.decide(msg.tick, System.currentTimeMillis(), settings.value.autoAck, key)) {
             AckPolicy.Decision.Send -> sendRaw(RingCommands.counterAck(RingTimestamp.now(), msg.tick!!))
             is AckPolicy.Decision.Skip -> {
                 if (ackPolicy.tripped) log.error(src, "P07 не отправлен: ${d.reason}") else log.info(src, "P07 не отправлен: ${d.reason}")
             }
         }
+    }
+
+    /** После подключения: сбросить защиту P07 и запросить Q12 — текущий счёт как точку отсчёта. */
+    private fun onLinkReady() {
+        ackPolicy.reset()
+        scope.launch {
+            kotlinx.coroutines.delay(300)
+            log.info(source, "Запрос текущего счёта (P12) после подключения")
+            send(DiagCommand.SNAPSHOT)
+        }
+    }
+
+    private fun chargingText(c: Int?) = when (c) {
+        0 -> "не заряжается"
+        1 -> "заряжается"
+        2 -> "заряжено"
+        else -> "зарядка ?"
     }
 
     private fun onLinkLost() = withTracker {
@@ -298,6 +350,7 @@ class RingController(
         is CounterTracker.Event.Baseline -> "точка отсчёта = ${e.value}"
         is CounterTracker.Event.Counted -> "+${e.delta}, прогресс ${e.progress}"
         CounterTracker.Event.Duplicate -> "повтор значения, без изменений"
+        is CounterTracker.Event.RecordRestarted -> "кольцо начало новую запись (${e.from} → ${e.to}), новая точка отсчёта, прогресс сохранён"
         is CounterTracker.Event.Decreased -> "значение уменьшилось ${e.from} → ${e.to}: пауза (возможен сброс)"
         is CounterTracker.Event.ChannelChanged -> "смена канала ${e.from} → ${e.to}: пауза"
         is CounterTracker.Event.IgnoredWhilePaused -> "на паузе, показание ${e.reading.value} не учтено"

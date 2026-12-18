@@ -108,6 +108,35 @@ class CounterTrackerTest {
         assertEquals(Event.Baseline(7), read(7))
     }
 
+    /** Как на реальном кольце: Q06 → Q07,0000 (старый tick) → Q07,0001 (новый tick). */
+    @Test fun decreaseAfterRecordClosedIsNotAPause() {
+        read(10, null)
+        read(15, null)
+        t.onRecordClosed()
+        assertEquals(Event.RecordRestarted(15, 0), read(0, null))
+        assertEquals(Status.COUNTING, t.state.status)
+        read(1, null)
+        read(2, null)
+        assertEquals(7, t.state.progress)
+    }
+
+    @Test fun recordClosedAllowsOnlyOneRestart() {
+        read(10, null)
+        t.onRecordClosed()
+        read(0, null)
+        read(3, null)
+        assertTrue(read(1, null) is Event.Decreased)
+        assertEquals(Status.PAUSED, t.state.status)
+    }
+
+    @Test fun recordClosedWithoutDecreaseKeepsCounting() {
+        read(10, null)
+        t.onRecordClosed()
+        read(11, null) // уменьшения не было — флаг остаётся до первого уменьшения
+        assertEquals(1, t.state.progress)
+        assertTrue(t.state.resetExpected)
+    }
+
     @Test fun resetClearsProgress() {
         read(1)
         read(5)

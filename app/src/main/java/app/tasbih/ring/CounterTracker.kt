@@ -22,7 +22,9 @@ enum class PauseReason {
  * - прогресс растёт на разницу с предыдущим значением, поэтому пропущенное
  *   уведомление не теряет повторений, а повторное — ничего не добавляет;
  * - уменьшение значения, смена канала или переподключение ставят подсчёт на паузу;
- *   продолжение — только явно, с новой точки отсчёта ([resume]).
+ *   продолжение — только явно, с новой точки отсчёта ([resume]);
+ * - исключение: после закрытия записи кольцом (Q06, [onRecordClosed]) счётчик штатно
+ *   обнуляется — такое уменьшение становится новой точкой отсчёта без паузы.
  *
  * Класс не потокобезопасен; вызывать из одного потока/корутины.
  */
@@ -39,6 +41,8 @@ class CounterTracker {
         val pauseReason: PauseReason? = null,
         /** Последнее показание, в том числе полученное на паузе. */
         val lastSeen: CounterReading? = null,
+        /** Кольцо закрыло запись (Q06): следующее уменьшение — штатное обнуление. */
+        val resetExpected: Boolean = false,
     )
 
     sealed interface Event {
@@ -46,6 +50,8 @@ class CounterTracker {
         data class Counted(val delta: Long, val progress: Long) : Event
         data object Duplicate : Event
         data class Decreased(val from: Long, val to: Long) : Event
+        /** Штатное обнуление после Q06: новая точка отсчёта, прогресс сохранён. */
+        data class RecordRestarted(val from: Long, val to: Long) : Event
         data class ChannelChanged(val from: String?, val to: String?) : Event
         data class IgnoredWhilePaused(val reading: CounterReading) : Event
     }
@@ -79,6 +85,10 @@ class CounterTracker {
         }
         return when {
             reading.value == last -> Event.Duplicate
+            reading.value < last && s.resetExpected -> {
+                state = state.copy(baseline = reading.value, last = reading.value, resetExpected = false)
+                Event.RecordRestarted(last, reading.value)
+            }
             reading.value < last -> {
                 pause(PauseReason.DECREASE)
                 Event.Decreased(last, reading.value)
@@ -94,6 +104,11 @@ class CounterTracker {
                 Event.Counted(delta, progress)
             }
         }
+    }
+
+    /** Кольцо прислало Q06: запись закрыта, ждём обнуления счётчика. */
+    fun onRecordClosed() {
+        state = state.copy(resetExpected = true)
     }
 
     /** Поставить на паузу. Если точки отсчёта ещё нет, паузить нечего. */
@@ -118,6 +133,7 @@ class CounterTracker {
                 baseline = seen.value,
                 last = seen.value,
                 pauseReason = null,
+                resetExpected = false,
             )
         } else {
             state.copy(status = Status.WAITING_BASELINE, baseline = null, last = null, pauseReason = null)
