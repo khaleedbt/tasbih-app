@@ -12,7 +12,13 @@ data class Zikr(
     val text: String,
     val transliteration: String?,
     val defaultTarget: Int,
-)
+) {
+    /** Как зикр называть в списках: транскрипция, а если её нет — сам текст. */
+    val label get() = zikrLabel(text, transliteration)
+}
+
+fun zikrLabel(text: String, transliteration: String?) =
+    transliteration?.takeIf { it.isNotBlank() } ?: text
 
 data class SequenceStep(val zikr: Zikr, val targetOverride: Int?) {
     val target get() = targetOverride ?: zikr.defaultTarget
@@ -31,7 +37,9 @@ data class SessionItem(
     val target: Int,
     val counted: Int,
     val completedAt: Long?,
-)
+) {
+    val label get() = zikrLabel(text, transliteration)
+}
 
 data class Session(
     val id: String,
@@ -54,6 +62,8 @@ data class Session(
 
 const val DEFAULT_TARGET = 100
 const val MAX_TARGET = 100_000
+private const val SEED_SEQUENCE = "Утреннее поминание"
+private const val LEGACY_SEED_SEQUENCE = "Утренний вирд"
 
 class ZikrRepository(private val db: AppDatabase) {
     private val zikrDao = db.zikrs()
@@ -84,12 +94,13 @@ class ZikrRepository(private val db: AppDatabase) {
 
     // ------------------------------------------------------------------ зикры
 
-    suspend fun saveZikr(id: String?, title: String, text: String, transliteration: String?, target: Int): String {
+    suspend fun saveZikr(id: String?, text: String, transliteration: String?, target: Int): String {
         val now = System.currentTimeMillis()
         val existing = id?.let { zikrDao.get(it) }
         val entity = ZikrEntity(
             id = existing?.id ?: UUID.randomUUID().toString(),
-            title = title.trim(),
+            // Отдельного названия нет: в столбец title пишется подпись для списков.
+            title = zikrLabel(text.trim(), transliteration?.trim()),
             text = text.trim(),
             transliteration = transliteration?.trim()?.ifEmpty { null },
             defaultTarget = target.coerceIn(1, MAX_TARGET),
@@ -151,7 +162,7 @@ class ZikrRepository(private val db: AppDatabase) {
             val id = UUID.randomUUID().toString()
             val session = SessionEntity(id, sequenceId, title, SessionStatus.ACTIVE, 0, now, now, null, ringCount)
             val items = steps.mapIndexed { i, s ->
-                SessionItemEntity(id, i, s.zikr.id, s.zikr.title, s.zikr.text, s.zikr.transliteration, s.target, 0, null)
+                SessionItemEntity(id, i, s.zikr.id, s.zikr.label, s.zikr.text, s.zikr.transliteration, s.target, 0, null)
             }
             sessionDao.upsert(session)
             sessionDao.upsertItems(items)
@@ -170,15 +181,24 @@ class ZikrRepository(private val db: AppDatabase) {
 
     /** При первом запуске — несколько распространённых зикров и последовательность из них. */
     suspend fun seedIfEmpty() {
-        if (zikrDao.count() > 0) return
+        if (zikrDao.count() > 0) {
+            renameLegacy()
+            return
+        }
         val ids = listOf(
-            Triple("Субханаллах", "سُبْحَانَ ٱللَّٰهِ", "Subhānallāh"),
-            Triple("Альхамдулиллях", "ٱلْحَمْدُ لِلَّٰهِ", "Al-ḥamdu lillāh"),
-            Triple("Аллаху акбар", "ٱللَّٰهُ أَكْبَرُ", "Allāhu akbar"),
-            Triple("Ля иляха илляллах", "لَا إِلَٰهَ إِلَّا ٱللَّٰهُ", "Lā ilāha illallāh"),
-            Triple("Астагфируллах", "أَسْتَغْفِرُ ٱللَّٰهَ", "Astaghfirullāh"),
-        ).map { (title, text, tr) -> saveZikr(null, title, text, tr, DEFAULT_TARGET) }
-        saveSequence(null, "Утренний вирд", ids.take(4).map { it to null })
+            "سُبْحَانَ ٱللَّٰهِ" to "Subhānallāh",
+            "ٱلْحَمْدُ لِلَّٰهِ" to "Al-ḥamdu lillāh",
+            "ٱللَّٰهُ أَكْبَرُ" to "Allāhu akbar",
+            "لَا إِلَٰهَ إِلَّا ٱللَّٰهُ" to "Lā ilāha illallāh",
+            "أَسْتَغْفِرُ ٱللَّٰهَ" to "Astaghfirullāh",
+        ).map { (text, tr) -> saveZikr(null, text, tr, DEFAULT_TARGET) }
+        saveSequence(null, SEED_SEQUENCE, ids.take(4).map { it to null })
+    }
+
+    /** Ранние сборки называли стартовую последовательность «Утренний вирд». */
+    private suspend fun renameLegacy() {
+        sequenceDao.rename(LEGACY_SEED_SEQUENCE, SEED_SEQUENCE)
+        sessionDao.rename(LEGACY_SEED_SEQUENCE, SEED_SEQUENCE)
     }
 }
 

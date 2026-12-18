@@ -239,7 +239,7 @@ private fun Counter(
                 textAlign = TextAlign.Center,
             )
             s.next?.let {
-                Text("Далее: ${it.title} ×${it.target}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
+                Text("Далее: ${it.label} ×${it.target}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
             }
         }
 
@@ -284,7 +284,7 @@ private fun Summary(s: Session, onDone: () -> Unit) {
             s.items.forEach { item ->
                 OutlineCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(item.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${item.counted} / ${item.target}", style = MaterialTheme.typography.titleMedium, color = Palette.Green)
                     }
                 }

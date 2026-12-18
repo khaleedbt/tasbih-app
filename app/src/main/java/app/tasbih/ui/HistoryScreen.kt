@@ -65,7 +65,7 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
                         Spacer(Modifier.height(8.dp))
                         s.items.forEach { item ->
                             Row {
-                                Text(item.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     "${item.counted} / ${item.target}",
                                     style = MaterialTheme.typography.bodyMedium,

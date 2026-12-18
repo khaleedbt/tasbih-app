@@ -36,6 +36,9 @@ interface SequenceDao {
     @Query("SELECT * FROM zikr_sequence WHERE id = :id")
     suspend fun get(id: String): SequenceEntity?
 
+    @Query("UPDATE zikr_sequence SET name = :to WHERE name = :from")
+    suspend fun rename(from: String, to: String)
+
     @Query("SELECT DISTINCT sequenceId FROM sequence_item WHERE zikrId = :zikrId")
     suspend fun sequencesWithZikr(zikrId: String): List<String>
 
@@ -57,6 +60,9 @@ interface SequenceDao {
 
 @Dao
 interface SessionDao {
+    @Query("UPDATE session SET title = :to WHERE title = :from")
+    suspend fun rename(from: String, to: String)
+
     @Query("SELECT * FROM session ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<SessionEntity>>
 

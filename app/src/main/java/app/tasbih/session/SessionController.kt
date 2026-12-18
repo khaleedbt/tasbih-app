@@ -88,7 +88,7 @@ class SessionController(
                 is RingCountReconciler.Change.Baseline -> save(s.copy(ringLastCount = e.value))
                 is RingCountReconciler.Change.Delta -> apply(s, change.count, ringValue = e.value)
                 is RingCountReconciler.Change.Reset -> {
-                    val title = s.current?.title ?: s.title
+                    val title = s.current?.label ?: s.title
                     log.info(LogSource.APP, "Кольцо сброшено (${change.from} → ${e.value}): сбрасываю текущий зикр «$title»")
                     val reset = resetCurrentItem(s)
                     _events.tryEmit(SessionEvent.RingReset(title))
@@ -102,7 +102,7 @@ class SessionController(
 
     fun startSequence(sequence: ZikrSequence) = start(sequence.name, sequence.id, sequence.steps)
 
-    fun startSingle(zikr: Zikr) = start(zikr.title, null, listOf(SequenceStep(zikr, null)))
+    fun startSingle(zikr: Zikr) = start(zikr.label, null, listOf(SequenceStep(zikr, null)))
 
     private fun start(title: String, sequenceId: String?, steps: List<SequenceStep>) {
         if (steps.isEmpty()) return
@@ -201,7 +201,7 @@ class SessionController(
         )
         save(updated)
         for (i in result.completed) {
-            _events.tryEmit(SessionEvent.ItemCompleted(items[i].title, items.getOrNull(i + 1)?.title))
+            _events.tryEmit(SessionEvent.ItemCompleted(items[i].label, items.getOrNull(i + 1)?.label))
         }
         if (result.justFinished) {
             _events.tryEmit(SessionEvent.Finished(s.title))

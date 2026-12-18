@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tasbih.TasbihApp
 import app.tasbih.ble.LinkPhase
@@ -59,7 +60,7 @@ import app.tasbih.ble.LinkState
 import app.tasbih.data.SessionStatus
 import app.tasbih.data.ZikrSequence
 
-private enum class HomeSheet { START, QUICK }
+private enum class HomeSheet { QUICK }
 
 @Composable
 fun HomeScreen(app: TasbihApp, nav: Navigator) {
@@ -82,7 +83,7 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
             val item = open.current
             ContinueCard(
                 title = open.title,
-                zikr = item?.title ?: "",
+                zikr = item?.label ?: "",
                 counted = item?.counted ?: 0,
                 target = item?.target ?: 1,
                 step = "${open.currentIndex + 1} из ${open.items.size}",
@@ -95,9 +96,9 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GradientCard(
-                    "Начать вирд", "по порядку", Icons.Rounded.PlayArrow, Palette.CardGreen,
+                    "Поминания", "${sequences.size} ${plural(sequences.size, "набор", "набора", "наборов")} зикров", Icons.Rounded.FormatListNumbered, Palette.CardGreen,
                     Modifier.weight(1f),
-                ) { sheet = HomeSheet.START }
+                ) { nav.go(Route.Sequences) }
                 GradientCard(
                     "Один зикр", "быстрый счёт", Icons.Rounded.TouchApp, Palette.CardOrange,
                     Modifier.weight(1f),
@@ -109,26 +110,21 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                     Modifier.weight(1f),
                 ) { nav.go(Route.Zikrs) }
                 GradientCard(
-                    "Наборы", "последовательности", Icons.Rounded.FormatListNumbered, Palette.CardBlue,
-                    Modifier.weight(1f),
-                ) { nav.go(Route.Sequences) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                GradientCard(
                     "История", "${history.size} ${plural(history.size, "занятие", "занятия", "занятий")}", Icons.Rounded.History, Palette.CardAmber,
                     Modifier.weight(1f),
                 ) { nav.go(Route.History) }
-                GradientCard(
-                    "Кольцо", ringSubtitle(link), Icons.Rounded.Bluetooth, Palette.CardForest,
-                    Modifier.weight(1f),
-                    iconTint = Color(0xFF163E30), iconBackground = Palette.AccentGold,
-                ) { nav.go(Route.Ring) }
             }
+            GradientCard(
+                "Кольцо", ringSubtitle(link), Icons.Rounded.Bluetooth, Palette.CardForest,
+                Modifier.fillMaxWidth(),
+                iconTint = Color(0xFF163E30), iconBackground = Palette.AccentGold,
+                height = 150.dp,
+            ) { nav.go(Route.Ring) }
         }
 
         if (sequences.isNotEmpty()) {
             Spacer(Modifier.height(32.dp))
-            SectionTitle("Мои вирды", "Все") { nav.go(Route.Sequences) }
+            SectionTitle("Мои поминания", "Все") { nav.go(Route.Sequences) }
             Spacer(Modifier.height(12.dp))
             LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(sequences, key = { it.id }) { s ->
@@ -139,31 +135,15 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
     }
 
     when (sheet) {
-        HomeSheet.START -> PickerSheet("Начать вирд", onDismiss = { sheet = null }) { close ->
-            if (sequences.isEmpty()) {
-                Text("Пока нет последовательностей.", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
-            }
-            sequences.forEach { s ->
-                DashedOption(s.name, "${s.steps.size} ${plural(s.steps.size, "зикр", "зикра", "зикров")} · ${s.total} повторений", Icons.Rounded.MenuBook) {
-                    app.sessions.startSequence(s)
-                    close()
-                    nav.go(Route.Session)
-                }
-            }
-            DashedOption("Новая последовательность", "Составить из своих зикров", Icons.Rounded.FormatListNumbered) {
-                close()
-                nav.go(Route.SequenceEdit(null))
-            }
-        }
         HomeSheet.QUICK -> PickerSheet("Один зикр", onDismiss = { sheet = null }) { close ->
             zikrs.forEach { z ->
-                DashedOption(z.title, "${z.defaultTarget} повторений" + (z.transliteration?.let { " · $it" } ?: ""), Icons.Rounded.AutoAwesome) {
+                DashedOption(z.label, "${z.defaultTarget} повторений" + (z.transliteration?.let { " · ${z.text}" } ?: ""), Icons.Rounded.AutoAwesome) {
                     app.sessions.startSingle(z)
                     close()
                     nav.go(Route.Session)
                 }
             }
-            DashedOption("Новый зикр", "Текст, транскрипция, цель", Icons.Rounded.AutoAwesome) {
+            DashedOption("Новый зикр", "Текст, транскрипция, число повторений", Icons.Rounded.AutoAwesome) {
                 close()
                 nav.go(Route.ZikrEdit(null))
             }
@@ -232,10 +212,11 @@ private fun SequenceTile(s: ZikrSequence, onClick: () -> Unit) {
         Box(Modifier.fillMaxWidth().height(150.dp).clip(CardShape).background(Palette.CardGreen), contentAlignment = Alignment.Center) {
             Text(
                 s.steps.firstOrNull()?.zikr?.text ?: "",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium.copy(lineHeight = 28.sp),
                 color = Color.White,
                 maxLines = 2,
-                modifier = Modifier.padding(16.dp),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 56.dp),
             )
             Box(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(CircleShape).background(Color.White).padding(horizontal = 14.dp, vertical = 6.dp)) {
                 Text("${s.total}", style = MaterialTheme.typography.titleMedium)
@@ -244,7 +225,7 @@ private fun SequenceTile(s: ZikrSequence, onClick: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(s.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            s.steps.joinToString(" · ") { it.zikr.title },
+            "${s.steps.size} ${plural(s.steps.size, "зикр", "зикра", "зикров")} · ${s.total} повторений",
             style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }

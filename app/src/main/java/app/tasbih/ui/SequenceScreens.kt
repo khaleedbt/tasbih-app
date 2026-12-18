@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
 fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
     val sequences by app.repository.sequences.collectAsStateWithLifecycle(emptyList())
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Наборы", nav::back) {
+        ScreenHeader("Поминания", nav::back) {
             IconButton(onClick = { nav.go(Route.SequenceEdit(null)) }) { Icon(Icons.Rounded.Add, "Новая", tint = Palette.Green) }
         }
         LazyColumn(
@@ -69,7 +69,7 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                DashedOption("Новая последовательность", "Несколько зикров подряд, у каждого своё число", Icons.Rounded.Add) {
+                DashedOption("Новое поминание", "Несколько зикров подряд, у каждого своё число", Icons.Rounded.Add) {
                     nav.go(Route.SequenceEdit(null))
                 }
             }
@@ -79,7 +79,7 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
                         Column(Modifier.weight(1f)) {
                             Text(s.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                s.steps.joinToString(" → ") { "${it.zikr.title} ×${it.target}" }.ifEmpty { "Пусто" },
+                                s.steps.joinToString(" → ") { "${it.zikr.label} ×${it.target}" }.ifEmpty { "Пусто" },
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -133,13 +133,13 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     val total = visible.sumOf { it.target.toIntOrNull() ?: byId[it.zikrId]?.defaultTarget ?: 0 }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        ScreenHeader(if (id == null) "Новая последовательность" else "Последовательность", nav::back)
+        ScreenHeader(if (id == null) "Новое поминание" else "Поминание", nav::back)
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Field("Название", name, { name = it }, placeholder = "Например, Утренний вирд") }
+            item { Field("Название", name, { name = it }, placeholder = "Например, Утреннее поминание") }
             item {
                 Text(
                     if (visible.isEmpty()) "Добавьте зикры" else "${visible.size} ${plural(visible.size, "шаг", "шага", "шагов")} · всего $total",
@@ -166,7 +166,7 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
             if (id != null) {
                 item {
                     TextButton(onClick = { confirmDelete = true }) {
-                        Text("Удалить последовательность", color = Palette.Danger, style = MaterialTheme.typography.labelLarge)
+                        Text("Удалить поминание", color = Palette.Danger, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -192,7 +192,7 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
             ) {
                 if (zikrs.isEmpty()) item { Text("Сначала создайте зикр в разделе «Мои зикры».", color = Palette.Muted) }
                 items(zikrs, key = { it.id }) { z ->
-                    DashedOption(z.title, listOfNotNull(z.transliteration, "×${z.defaultTarget}").joinToString(" · "), Icons.AutoMirrored.Rounded.MenuBook) {
+                    DashedOption(z.label, listOfNotNull(z.text.takeIf { z.transliteration != null }, "×${z.defaultTarget}").joinToString(" · "), Icons.AutoMirrored.Rounded.MenuBook) {
                         setSteps(steps + DraftStep(z.id, ""))
                         picking = false
                     }
@@ -233,7 +233,7 @@ private fun StepRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$number", style = MaterialTheme.typography.titleLarge, color = Palette.Green, modifier = Modifier.width(32.dp))
             Column(Modifier.weight(1f)) {
-                Text(zikr.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(zikr.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 zikr.transliteration?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1) }
             }
             IconButton(onClick = onUp, enabled = canUp) { Icon(Icons.Rounded.KeyboardArrowUp, "Выше") }

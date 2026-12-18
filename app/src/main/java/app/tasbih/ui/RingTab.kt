@@ -236,7 +236,7 @@ fun RingTab(controller: RingController) {
 
 @Composable
 private fun CounterCard(controller: RingController, s: CounterTracker.State, lastCount: Long?, ready: Boolean) {
-    SectionCard("Подсчёт по изменениям") {
+    SectionCard("Нажато после подключения") {
         Text(
             s.progress.toString(),
             style = MaterialTheme.typography.displayMedium,
@@ -254,7 +254,7 @@ private fun CounterCard(controller: RingController, s: CounterTracker.State, las
             }
         }
         KeyValue("Статус", status)
-        KeyValue("Точка отсчёта", s.baseline?.toString())
+        KeyValue("На кольце было при подключении", s.baseline?.toString())
         KeyValue("Последнее учтённое", s.last?.toString())
         KeyValue("Последнее от кольца", lastCount?.toString())
         KeyValue("Канал", s.channel)

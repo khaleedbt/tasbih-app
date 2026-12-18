@@ -63,13 +63,12 @@ fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                DashedOption("Новый зикр", "Название, текст, транскрипция и цель", Icons.Rounded.Add) { nav.go(Route.ZikrEdit(null)) }
+                DashedOption("Новый зикр", "Текст, транскрипция и число повторений", Icons.Rounded.Add) { nav.go(Route.ZikrEdit(null)) }
             }
             items(zikrs, key = { it.id }) { z ->
                 OutlineCard(onClick = { nav.go(Route.ZikrEdit(z.id)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(z.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 z.text,
                                 style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
@@ -95,7 +94,6 @@ fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
 @Composable
 fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     val scope = rememberCoroutineScope()
-    var title by rememberSaveable { mutableStateOf("") }
     var text by rememberSaveable { mutableStateOf("") }
     var translit by rememberSaveable { mutableStateOf("") }
     var target by rememberSaveable { mutableStateOf(DEFAULT_TARGET.toString()) }
@@ -105,7 +103,7 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     LaunchedEffect(id) {
         if (id != null && !loaded) {
             app.repository.zikr(id)?.let {
-                title = it.title; text = it.text; translit = it.transliteration.orEmpty(); target = it.defaultTarget.toString()
+                text = it.text; translit = it.transliteration.orEmpty(); target = it.defaultTarget.toString()
             }
             loaded = true
         }
@@ -113,7 +111,7 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
 
     val targetValue = target.toIntOrNull()
     val targetOk = targetValue != null && targetValue in 1..MAX_TARGET
-    val canSave = title.isNotBlank() && text.isNotBlank() && targetOk
+    val canSave = text.isNotBlank() && targetOk
 
     Column(Modifier.fillMaxSize().imePadding()) {
         ScreenHeader(if (id == null) "Новый зикр" else "Зикр", nav::back)
@@ -121,7 +119,6 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Field("Название", title, { title = it }, placeholder = "Например, Субханаллах")
             Field(
                 "Текст", text, { text = it }, placeholder = "سُبْحَانَ ٱللَّٰهِ", minLines = 3,
                 textStyle = TextStyle(fontSize = 26.sp, textDirection = TextDirection.Content, textAlign = TextAlign.Start, lineHeight = 40.sp),
@@ -145,7 +142,7 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
             "Сохранить", Modifier.fillMaxWidth().padding(24.dp), enabled = canSave && loaded,
         ) {
             scope.launch {
-                app.repository.saveZikr(id, title, text, translit, targetValue ?: DEFAULT_TARGET)
+                app.repository.saveZikr(id, text, translit, targetValue ?: DEFAULT_TARGET)
                 nav.back()
             }
         }
@@ -154,8 +151,8 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     if (confirmDelete && id != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Удалить «$title»?") },
-            text = { Text("Зикр уберётся из всех последовательностей. Прошлые занятия в истории останутся.") },
+            title = { Text("Удалить зикр?") },
+            text = { Text("Зикр уберётся из всех поминаний. Прошлые занятия в истории останутся.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
