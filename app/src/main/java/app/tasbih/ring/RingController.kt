@@ -256,7 +256,7 @@ class RingController(
         )
         log.add(
             LogKind.PARSED, src,
-            "Q07${if (msg.isShort) " (короткий)" else ""}: счётчик ${msg.count ?: "?"}, tick ${msg.tick ?: "—"}, канал ${msg.channel ?: "—"}",
+            "Q07${if (msg.isShort) " (короткий)" else ""}: счётчик ${msg.count ?: "?"}, tick ${msg.tick ?: "—"}, сессия ${msg.session ?: "—"}, канал ${msg.channel ?: "—"}",
         )
         msg.count?.let { count ->
             val event = tracker.onReading(CounterReading(count, msg.channel))

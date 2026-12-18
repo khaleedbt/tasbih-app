@@ -12,20 +12,32 @@ class RingMessageParserTest {
 
     // --- Q07
 
-    @Test fun fullQ07() {
-        val m = parse("Q07,$ts,15,37,1") as RingMessage.CounterUpdate
-        assertEquals("15", m.tick)
-        assertEquals(37L, m.count)
-        assertEquals("1", m.channel)
-        assertEquals(ts, m.raw.timestamp)
+    /** Реальная строка с Zikr Ring Lite 1.1.7. */
+    @Test fun realQ07FromRing() {
+        val m = parse("Q07,0014,8866807,0,0") as RingMessage.CounterUpdate
+        assertEquals("0014", m.tick)
+        assertEquals(14L, m.count)
+        assertEquals("8866807", m.session)
+        assertNull(m.channel)
+        assertNull(m.raw.timestamp)
         assertEquals(false, m.isShort)
         assertTrue(m.problems.isEmpty())
     }
 
-    @Test fun fullQ07WithoutChannel() {
-        val m = parse("Q07,$ts,15,37") as RingMessage.CounterUpdate
+    @Test fun realQ07ZeroAfterSessionEnd() {
+        val m = parse("Q07,0000,8690497,0,0") as RingMessage.CounterUpdate
+        assertEquals(0L, m.count)
+        assertEquals("0000", m.tick)
+    }
+
+    @Test fun fullQ07WithTimestampAndChannelLayout() {
+        val layout = Q07Layout(tickIndex = 0, countIndex = 1, channelIndex = 2, sessionIndex = -1)
+        val m = parse("Q07,$ts,15,37,1", layout) as RingMessage.CounterUpdate
+        assertEquals("15", m.tick)
         assertEquals(37L, m.count)
-        assertNull(m.channel)
+        assertEquals("1", m.channel)
+        assertNull(m.session)
+        assertEquals(ts, m.raw.timestamp)
         assertTrue(m.problems.isEmpty())
     }
 
@@ -49,25 +61,25 @@ class RingMessageParserTest {
     }
 
     @Test fun q07WithBadNumberDoesNotThrow() {
-        val m = parse("Q07,$ts,15,abc,1") as RingMessage.CounterUpdate
+        val m = parse("Q07,abc,8866807,0,0") as RingMessage.CounterUpdate
         assertNull(m.count)
-        assertEquals("15", m.tick)
+        assertEquals("abc", m.tick)
         assertTrue(m.problems.any { "не число" in it })
     }
 
     @Test fun q07NegativeCountRejected() {
-        val m = parse("Q07,$ts,15,-3") as RingMessage.CounterUpdate
+        val m = parse("Q07,-3,8866807") as RingMessage.CounterUpdate
         assertNull(m.count)
         assertTrue(m.problems.isNotEmpty())
     }
 
     @Test fun q07HugeNumberDoesNotThrow() {
-        val m = parse("Q07,$ts,1,99999999999999999999999") as RingMessage.CounterUpdate
+        val m = parse("Q07,99999999999999999999999,1") as RingMessage.CounterUpdate
         assertNull(m.count)
     }
 
     @Test fun q07CustomLayout() {
-        val m = parse("Q07,$ts,2,37,15", Q07Layout(tickIndex = 2, countIndex = 1, channelIndex = 0)) as RingMessage.CounterUpdate
+        val m = parse("Q07,$ts,2,37,15", Q07Layout(tickIndex = 2, countIndex = 1, channelIndex = 0, sessionIndex = -1)) as RingMessage.CounterUpdate
         assertEquals("15", m.tick)
         assertEquals(37L, m.count)
         assertEquals("2", m.channel)

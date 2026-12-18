@@ -28,6 +28,8 @@ sealed interface RingMessage {
         val tick: String?,
         val count: Long?,
         val channel: String?,
+        /** Идентификатор сессии кольца (меняется при новой сессии). */
+        val session: String? = null,
         /** Короткая форма: одно поле — только значение счётчика, без tick. */
         val isShort: Boolean,
         override val problems: List<String> = emptyList(),
@@ -65,12 +67,16 @@ sealed interface RingMessage {
 }
 
 /**
- * Где в полезных полях Q07 лежат tick, значение счётчика и канал.
+ * Где в полезных полях Q07 лежат tick, значение счётчика, сессия и канал.
  * Индексы считаются после кода и метки времени. -1 — поля нет.
- * Значения по умолчанию — ПРЕДПОЛОЖЕНИЕ, проверить на кольце.
+ *
+ * По умолчанию — как на Zikr Ring Lite, прошивка 1.1.7 (проверено 2026-12-19):
+ * `Q07,<счётчик 0001>,<id сессии>,0,0`. Счётчик и tick — одно поле:
+ * штатный P07 возвращает его же. Смысл двух последних полей неизвестен.
  */
 data class Q07Layout(
     val tickIndex: Int = 0,
-    val countIndex: Int = 1,
-    val channelIndex: Int = 2,
+    val countIndex: Int = 0,
+    val channelIndex: Int = -1,
+    val sessionIndex: Int = 1,
 )

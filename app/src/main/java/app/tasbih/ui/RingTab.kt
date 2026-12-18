@@ -111,6 +111,7 @@ fun RingTab(controller: RingController) {
                 KeyValue("Счётчик", c?.count?.toString())
                 KeyValue("tick", c?.tick, mono = true)
                 KeyValue("Канал", c?.channel)
+                KeyValue("Сессия", c?.session, mono = true)
                 KeyValue("Форма", c?.let { if (it.isShort) "короткая" else "полная" })
                 KeyValue("Время", latest.counterAtMs?.let { TIME.format(Date(it)) })
                 c?.let {
@@ -166,7 +167,7 @@ fun RingTab(controller: RingController) {
                         OutlinedButton(onClick = sim::duplicate, enabled = ready) { Text("Дубликат") }
                         OutlinedButton(onClick = sim::pressSilently, enabled = ready) { Text("Пропуск уведомления") }
                         OutlinedButton(onClick = sim::resetCounter, enabled = ready) { Text("Сброс счётчика") }
-                        OutlinedButton(onClick = sim::switchChannel, enabled = ready) { Text("Сменить канал") }
+                        OutlinedButton(onClick = sim::newSession, enabled = ready) { Text("Новая сессия") }
                         OutlinedButton(onClick = sim::shortForm, enabled = ready) { Text("Короткий Q07") }
                         OutlinedButton(onClick = sim::garbage, enabled = ready) { Text("Мусор") }
                         OutlinedButton(onClick = sim::dropLink, enabled = ready) { Text("Обрыв связи") }

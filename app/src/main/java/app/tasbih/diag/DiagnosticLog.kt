@@ -23,6 +23,10 @@ data class LogEntry(
 
 /** Журнал в памяти (кольцевой буфер). Потокобезопасен. */
 class DiagnosticLog(private val capacity: Int = 5_000) {
+    companion object {
+        const val TAG = "TasbihDiag"
+    }
+
     private val lock = Any()
     private var nextId = 0L
     private val buffer = ArrayDeque<LogEntry>()
@@ -30,6 +34,8 @@ class DiagnosticLog(private val capacity: Int = 5_000) {
     val entries: StateFlow<List<LogEntry>> = _entries.asStateFlow()
 
     fun add(kind: LogKind, source: LogSource, text: String, hex: String? = null) {
+        // Дублируем в logcat: `adb logcat -s TasbihDiag` — обмен видно в реальном времени.
+        android.util.Log.i(TAG, "${source.label} ${kind.name} $text${hex?.let { "  [$it]" } ?: ""}")
         synchronized(lock) {
             buffer.addLast(LogEntry(nextId++, System.currentTimeMillis(), kind, source, text, hex))
             while (buffer.size > capacity) buffer.removeFirst()

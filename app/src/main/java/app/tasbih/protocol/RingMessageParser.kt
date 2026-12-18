@@ -74,7 +74,8 @@ object RingMessageParser {
             parseCount(countField, problems)
         }
         val channel = if (layout.channelIndex >= 0) p.getOrNull(layout.channelIndex)?.takeIf { it.isNotEmpty() } else null
-        return RingMessage.CounterUpdate(raw, tick, count, channel, isShort = false, problems = problems)
+        val session = if (layout.sessionIndex >= 0) p.getOrNull(layout.sessionIndex)?.takeIf { it.isNotEmpty() } else null
+        return RingMessage.CounterUpdate(raw, tick, count, channel, session, isShort = false, problems = problems)
     }
 
     private fun parseCount(field: String, problems: MutableList<String>): Long? {

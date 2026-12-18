@@ -40,9 +40,9 @@ class SimulatedRingTransport(
     private val _mtu = MutableStateFlow(DEFAULT_ATT_MTU)
     override val mtu: StateFlow<Int> = _mtu.asStateFlow()
 
-    private val counts = mutableMapOf(1 to 0L, 2 to 0L, 3 to 0L)
-    private var channel = 1
-    private var tick = 0L
+    private var count = 0L
+    private var session = 8_690_497L
+    private var sessionStart = RingTimestamp.now().take(14)
     private var lastQ07: String? = null
 
     private val ready get() = _state.value.phase == LinkPhase.READY
@@ -80,10 +80,10 @@ class SimulatedRingTransport(
         log.add(LogKind.TX, LogSource.SIMULATOR, command, bytes.toHex())
         val code = command.substringBefore(',')
         val reply = when (code) {
-            "P02" -> "Q02,${ts()},87,SIM-2.10.1"
-            "P12" -> "Q12,${ts()},${counts[1]},${counts[2]},${counts[3]}"
-            "P13" -> "Q13,${ts()},1,0,1,100"
-            "P19" -> "Q19,${ts()},1"
+            "P02" -> "Q02,0,3,320,2024/08/15 19:45,4156,SIM-1.1.7"
+            "P12" -> "Q12,0,1,0"
+            "P13" -> "Q13,1,1#${ts().take(14)},120#10:00#22:00,0,11,1,0,10000,1000,06:08#12:31#15:04#17:22#18:49#,231101"
+            "P19" -> "Q19,1"
             else -> null // P07 и неизвестное — без ответа
         }
         if (reply != null) scope.launch {
@@ -94,11 +94,11 @@ class SimulatedRingTransport(
     }
 
     // --- действия «на кольце»
+    // Формат как у Zikr Ring Lite 1.1.7: Q07,<счётчик 4 цифры>,<id сессии>,0,0
 
     fun press(times: Int = 1) {
         repeat(times) {
-            counts[channel] = counts.getValue(channel) + 1
-            tick++
+            count++
             emitQ07()
         }
     }
@@ -110,26 +110,29 @@ class SimulatedRingTransport(
 
     /** Нажатие, уведомление о котором «потерялось». */
     fun pressSilently() {
-        counts[channel] = counts.getValue(channel) + 1
-        tick++
+        count++
         log.info(LogSource.SIMULATOR, "Нажатие без уведомления (имитация пропуска)")
     }
 
+    /** Сброс счётчика в той же сессии. */
     fun resetCounter() {
-        counts[channel] = 0
-        tick++
+        count = 0
         emitQ07()
     }
 
-    fun switchChannel() {
-        channel = channel % 3 + 1
-        tick++
+    /** Кольцо закрыло сессию (Q06) и начало новую со счётчиком 0. */
+    fun newSession() {
+        val now = RingTimestamp.now().take(14)
+        emit("Q06,$sessionStart,$now,${"%04d".format(count)},$session,0")
+        session += 176_310
+        sessionStart = now
+        count = 0
         emitQ07()
     }
 
-    fun shortForm() = emit("Q07,${counts[channel]}")
+    fun shortForm() = emit("Q07,${"%04d".format(count)}")
 
-    fun garbage() = emit("Q07,${ts()},x,abc")
+    fun garbage() = emit("Q07,x,abc")
 
     fun dropLink() {
         if (!ready) return
@@ -138,7 +141,7 @@ class SimulatedRingTransport(
     }
 
     private fun emitQ07() {
-        val msg = "Q07,${ts()},$tick,${counts[channel]},$channel"
+        val msg = "Q07,${"%04d".format(count)},$session,0,0"
         lastQ07 = msg
         emit(msg)
     }
