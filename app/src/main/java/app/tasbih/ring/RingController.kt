@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -44,6 +45,14 @@ data class LatestMessages(
     val unknownCount: Int = 0,
     val malformedCount: Int = 0,
 )
+
+/** Показания счётчика для занятий (см. session/SessionController). */
+sealed interface RingCountEvent {
+    /** Абсолютное значение счётчика: из Q07 или из Q12 ([fromSnapshot]). */
+    data class Count(val value: Long, val tick: String?, val fromSnapshot: Boolean) : RingCountEvent
+    data object LinkReady : RingCountEvent
+    data object LinkLost : RingCountEvent
+}
 
 enum class DiagCommand(val code: String, val title: String) {
     DEVICE_INFO("P02", "Батарея и версия"),
@@ -91,6 +100,13 @@ class RingController(
     private val _lastSent = MutableStateFlow<String?>(null)
     val lastSent: StateFlow<String?> = _lastSent.asStateFlow()
 
+    private val _countEvents = kotlinx.coroutines.flow.MutableSharedFlow<RingCountEvent>(extraBufferCapacity = 256)
+    val countEvents: kotlinx.coroutines.flow.SharedFlow<RingCountEvent> = _countEvents
+
+    /** Устройство, к которому нужно держать соединение (null — пользователь отключился). */
+    @Volatile private var wanted: Pair<String, String?>? = null
+    private var keeper: kotlinx.coroutines.Job? = null
+
     private val ackPolicy = AckPolicy()
     /** Входящие обрабатываются по одному: трекер и политика не потокобезопасны. */
     private val processing = Mutex()
@@ -116,6 +132,8 @@ class RingController(
 
     fun setMode(kind: TransportKind) {
         if (kind == _mode.value) return
+        wanted = null
+        keeper?.cancel()
         scope.launch {
             transport.disconnect()
             scanner.stop()
@@ -125,11 +143,49 @@ class RingController(
         }
     }
 
+    /**
+     * Подключиться и держать соединение: при обрыве — переподключение с нарастающей
+     * паузой (1, 2, 5, 10, 20, 30 с), пока пользователь не нажмёт «Отключить».
+     */
     fun connect(address: String, name: String?) {
         scanner.stop()
+        wanted = address to name
+        keeper?.cancel()
+        keeper = scope.launch {
+            if (_mode.value == TransportKind.BLE) settingsRepo.setLastDevice(address, name, connectOnStart = true)
+            keepConnected()
+        }
+    }
+
+    private suspend fun keepConnected() {
+        var failures = 0
+        while (true) {
+            val (address, name) = wanted ?: return
+            if (link.value.phase != LinkPhase.READY) transport.connect(address, name)
+            if (link.value.phase == LinkPhase.READY) {
+                failures = 0
+                link.first { it.phase != LinkPhase.READY }
+                if (wanted == null || !settings.value.autoReconnect) return
+                log.info(source, "Связь потеряна — переподключаюсь автоматически")
+            } else {
+                failures++
+            }
+            val pause = RECONNECT_DELAYS_MS[minOf(failures, RECONNECT_DELAYS_MS.lastIndex)]
+            if (failures > 0) log.info(source, "Повторная попытка через ${pause / 1000} с")
+            kotlinx.coroutines.delay(pause)
+        }
+    }
+
+    /** При запуске: если кольцо было подключено к приложению и не отключено вручную — подключиться. */
+    fun autoConnectIfRemembered() {
+        if (wanted != null || _mode.value != TransportKind.BLE) return
         scope.launch {
-            if (_mode.value == TransportKind.BLE) settingsRepo.setLastDevice(address, name)
-            transport.connect(address, name)
+            val s = settingsRepo.settings.first()
+            val address = s.lastAddress ?: return@launch
+            if (!s.connectOnStart || !s.autoReconnect) return@launch
+            if (wanted != null || link.value.phase == LinkPhase.READY || link.value.isBusy) return@launch
+            log.info(LogSource.APP, "Автоподключение к ${s.lastName ?: address}")
+            connect(address, s.lastName)
         }
     }
 
@@ -140,7 +196,17 @@ class RingController(
     }
 
     fun disconnect() {
-        scope.launch { transport.disconnect() }
+        wanted = null
+        keeper?.cancel()
+        keeper = null
+        scope.launch {
+            transport.disconnect()
+            if (_mode.value == TransportKind.BLE) settingsRepo.setConnectOnStart(false)
+        }
+    }
+
+    fun setAutoReconnect(enabled: Boolean) {
+        scope.launch { settingsRepo.setAutoReconnect(enabled) }
     }
 
     fun send(command: DiagCommand) {
@@ -253,6 +319,7 @@ class RingController(
                 log.add(LogKind.PARSED, src, "Q12: непереданных записей ${msg.unsentRecords ?: "?"}, текущий счёт ${msg.count ?: "?"}, счёт задания ${msg.taskCount ?: "?"}")
                 // Q12 даёт исходное значение до первого нажатия.
                 val count = msg.count
+                if (count != null) _countEvents.tryEmit(RingCountEvent.Count(count, null, fromSnapshot = true))
                 if (count != null && tracker.state.status == CounterTracker.Status.WAITING_BASELINE) {
                     val event = tracker.onReading(CounterReading(count, null))
                     _trackerState.value = tracker.state
@@ -293,6 +360,7 @@ class RingController(
                 (msg.dailyTotal?.let { ", за день $it" } ?: ""),
         )
         msg.count?.let { count ->
+            _countEvents.tryEmit(RingCountEvent.Count(count, msg.tick, fromSnapshot = false))
             val event = tracker.onReading(CounterReading(count, msg.channel))
             _trackerState.value = tracker.state
             log.add(LogKind.PARSED, src, "Подсчёт: ${describe(event)}")
@@ -309,6 +377,7 @@ class RingController(
     /** После подключения: сбросить защиту P07 и запросить Q12 — текущий счёт как точку отсчёта. */
     private fun onLinkReady() {
         ackPolicy.reset()
+        _countEvents.tryEmit(RingCountEvent.LinkReady)
         scope.launch {
             kotlinx.coroutines.delay(300)
             log.info(source, "Запрос текущего счёта (P12) после подключения")
@@ -324,6 +393,7 @@ class RingController(
     }
 
     private fun onLinkLost() = withTracker {
+        _countEvents.tryEmit(RingCountEvent.LinkLost)
         if (tracker.state.baseline != null) {
             tracker.markUncertain()
             log.warn(source, "Связь прервалась: подсчёт на паузе до подтверждения новой точки отсчёта")
@@ -335,6 +405,10 @@ class RingController(
         ackPolicy.reset()
         _latest.value = LatestMessages()
         _lastSent.value = null
+    }
+
+    private companion object {
+        val RECONNECT_DELAYS_MS = longArrayOf(1_000, 1_000, 2_000, 5_000, 10_000, 20_000, 30_000)
     }
 
     private fun withTracker(block: () -> Unit) {

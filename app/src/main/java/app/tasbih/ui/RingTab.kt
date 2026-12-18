@@ -76,6 +76,10 @@ fun RingTab(controller: RingController) {
                         enabled = !link.isBusy && (link.address != null || settings.lastAddress != null),
                     ) { Text("Переподключить") }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Переподключаться автоматически", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = settings.autoReconnect, onCheckedChange = controller::setAutoReconnect)
+                }
             }
         }
 

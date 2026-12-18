@@ -7,7 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -29,14 +35,23 @@ import app.tasbih.ring.RingController
 private val TABS = listOf("Поиск", "Кольцо", "Журнал")
 
 @Composable
-fun AppRoot(controller: RingController) {
+fun RingDiagnostics(controller: RingController, onBack: () -> Unit) {
     val mode by controller.mode.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
+        containerColor = Palette.Background,
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
-                TopAppBar(title = { Text("Tasbih · диагностика кольца") })
+                TopAppBar(
+                    title = { Text("Кольцо") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад") }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Palette.Background),
+                    windowInsets = WindowInsets(0),
+                )
                 if (mode == TransportKind.SIMULATOR) {
                     Text(
                         "РЕЖИМ ИМИТАТОРА — данные не от кольца",

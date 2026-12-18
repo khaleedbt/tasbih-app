@@ -17,6 +17,10 @@ data class DiagSettings(
     val q07Layout: Q07Layout = Q07Layout(),
     val lastAddress: String? = null,
     val lastName: String? = null,
+    /** Подключаться к lastAddress при запуске (сбрасывается кнопкой «Отключить»). */
+    val connectOnStart: Boolean = false,
+    /** Переподключаться при обрыве и при запуске. */
+    val autoReconnect: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -30,6 +34,8 @@ class SettingsRepository(private val context: Context) {
         val channel = intPreferencesKey("q07_v2_channel_index")
         val lastAddress = stringPreferencesKey("last_address")
         val lastName = stringPreferencesKey("last_name")
+        val connectOnStart = booleanPreferencesKey("connect_on_start")
+        val autoReconnect = booleanPreferencesKey("auto_reconnect")
     }
 
     val settings: Flow<DiagSettings> = context.dataStore.data.map { it.toSettings() }
@@ -45,6 +51,8 @@ class SettingsRepository(private val context: Context) {
             ),
             lastAddress = this[Keys.lastAddress],
             lastName = this[Keys.lastName],
+            connectOnStart = this[Keys.connectOnStart] ?: (this[Keys.lastAddress] != null),
+            autoReconnect = this[Keys.autoReconnect] ?: true,
         )
     }
 
@@ -62,8 +70,13 @@ class SettingsRepository(private val context: Context) {
         it.remove(Keys.channel)
     }
 
-    suspend fun setLastDevice(address: String, name: String?) = context.dataStore.edit {
+    suspend fun setLastDevice(address: String, name: String?, connectOnStart: Boolean = true) = context.dataStore.edit {
         it[Keys.lastAddress] = address
         if (name != null) it[Keys.lastName] = name else it.remove(Keys.lastName)
+        it[Keys.connectOnStart] = connectOnStart
     }
+
+    suspend fun setConnectOnStart(value: Boolean) = context.dataStore.edit { it[Keys.connectOnStart] = value }
+
+    suspend fun setAutoReconnect(value: Boolean) = context.dataStore.edit { it[Keys.autoReconnect] = value }
 }

@@ -1,0 +1,229 @@
+package app.tasbih.session
+
+import app.tasbih.ble.LinkPhase
+import app.tasbih.data.Session
+import app.tasbih.data.SessionStatus
+import app.tasbih.data.SequenceStep
+import app.tasbih.data.Zikr
+import app.tasbih.data.ZikrRepository
+import app.tasbih.data.ZikrSequence
+import app.tasbih.diag.DiagnosticLog
+import app.tasbih.diag.LogSource
+import app.tasbih.ring.RingController
+import app.tasbih.ring.RingCountEvent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+sealed interface SessionEvent {
+    data class ItemCompleted(val title: String, val nextTitle: String?) : SessionEvent
+    data class Finished(val title: String) : SessionEvent
+    data class RingReset(val title: String) : SessionEvent
+}
+
+/**
+ * Текущее занятие: принимает повторения от кольца или экранной кнопки, двигает пункты,
+ * сохраняет результат в базе одной транзакцией.
+ *
+ * Источники счёта не смешиваются: пока кольцо подключено, экранная кнопка не считает.
+ */
+class SessionController(
+    private val scope: CoroutineScope,
+    private val repo: ZikrRepository,
+    private val ring: RingController,
+    private val log: DiagnosticLog,
+) {
+    private val _current = MutableStateFlow<Session?>(null)
+    val current: StateFlow<Session?> = _current.asStateFlow()
+
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
+    private val _events = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 16)
+    val events: SharedFlow<SessionEvent> = _events
+
+    /** Кольцо подключено — считает оно, экранная кнопка отключена. */
+    val ringCounting: StateFlow<Boolean> = ring.link.map { it.phase == LinkPhase.READY }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    private val mutex = Mutex()
+    private var reconciler = RingCountReconciler()
+
+    init {
+        scope.launch {
+            mutex.withLock {
+                repo.seedIfEmpty()
+                val s = repo.currentSession()
+                _current.value = s
+                reconciler = RingCountReconciler(s?.ringLastCount)
+                _loaded.value = true
+            }
+        }
+        scope.launch { ring.countEvents.collect(::onRing) }
+    }
+
+    // ------------------------------------------------------------------ кольцо
+
+    private suspend fun onRing(e: RingCountEvent) {
+        if (e !is RingCountEvent.Count) return
+        mutex.withLock {
+            val change = reconciler.onCount(e.value)
+            val s = _current.value ?: return@withLock
+            if (s.status != SessionStatus.ACTIVE) {
+                // На паузе повторения не считаются, но точку отсчёта двигаем, чтобы не было скачка.
+                if (s.ringLastCount != e.value) save(s.copy(ringLastCount = e.value))
+                return@withLock
+            }
+            when (change) {
+                RingCountReconciler.Change.None -> Unit
+                is RingCountReconciler.Change.Baseline -> save(s.copy(ringLastCount = e.value))
+                is RingCountReconciler.Change.Delta -> apply(s, change.count, ringValue = e.value)
+                is RingCountReconciler.Change.Reset -> {
+                    val title = s.current?.title ?: s.title
+                    log.info(LogSource.APP, "Кольцо сброшено (${change.from} → ${e.value}): сбрасываю текущий зикр «$title»")
+                    val reset = resetCurrentItem(s)
+                    _events.tryEmit(SessionEvent.RingReset(title))
+                    apply(reset, change.countSinceReset, ringValue = e.value)
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ действия
+
+    fun startSequence(sequence: ZikrSequence) = start(sequence.name, sequence.id, sequence.steps)
+
+    fun startSingle(zikr: Zikr) = start(zikr.title, null, listOf(SequenceStep(zikr, null)))
+
+    private fun start(title: String, sequenceId: String?, steps: List<SequenceStep>) {
+        if (steps.isEmpty()) return
+        scope.launch {
+            mutex.withLock {
+                val s = repo.startSession(title, sequenceId, steps, reconciler.last)
+                _current.value = s
+                log.info(LogSource.APP, "Начато занятие «$title»: ${steps.size} пунктов, точка отсчёта кольца ${reconciler.last ?: "—"}")
+            }
+        }
+    }
+
+    /** Экранная кнопка. Возвращает false, если сейчас считает кольцо. */
+    fun tap(): Boolean {
+        if (ringCounting.value) return false
+        scope.launch {
+            mutex.withLock {
+                val s = _current.value ?: return@withLock
+                if (s.status == SessionStatus.ACTIVE) apply(s, 1, ringValue = s.ringLastCount)
+            }
+        }
+        return true
+    }
+
+    fun pause() = setStatus(SessionStatus.PAUSED)
+
+    fun resume() = setStatus(SessionStatus.ACTIVE)
+
+    /** Завершить досрочно: занятие остаётся в истории как незавершённое. */
+    fun stop() = setStatus(SessionStatus.STOPPED)
+
+    /** Сбросить текущий пункт вручную. */
+    fun resetCurrent() {
+        scope.launch {
+            mutex.withLock { _current.value?.let { save(resetCurrentItem(it)) } }
+        }
+    }
+
+    /** Продолжить незавершённое занятие из истории. */
+    fun resumeFromHistory(id: String) {
+        scope.launch {
+            mutex.withLock {
+                val s = repo.session(id) ?: return@withLock
+                if (s.currentIndex >= s.items.size) return@withLock
+                _current.value?.takeIf { it.id != id && it.isOpen }?.let {
+                    repo.saveSession(it.copy(status = SessionStatus.STOPPED, finishedAt = now(), updatedAt = now()))
+                }
+                val resumed = s.copy(status = SessionStatus.ACTIVE, finishedAt = null, ringLastCount = reconciler.last)
+                save(resumed)
+            }
+        }
+    }
+
+    /** Закрыть экран итога: завершённое занятие больше не «текущее». */
+    fun dismissFinished() {
+        scope.launch {
+            mutex.withLock { if (_current.value?.isOpen == false) _current.value = null }
+        }
+    }
+
+    private fun setStatus(status: SessionStatus) {
+        scope.launch {
+            mutex.withLock {
+                val s = _current.value ?: return@withLock
+                if (!s.isOpen) return@withLock
+                val t = now()
+                val updated = s.copy(
+                    status = status,
+                    updatedAt = t,
+                    finishedAt = if (status == SessionStatus.STOPPED) t else null,
+                    ringLastCount = reconciler.last ?: s.ringLastCount,
+                )
+                save(updated)
+                if (status == SessionStatus.STOPPED) _current.value = null
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ подсчёт
+
+    private suspend fun apply(s: Session, delta: Int, ringValue: Long?) {
+        val t = now()
+        val result = SessionEngine.add(s.toEngine(), delta, t)
+        val items = s.items.mapIndexed { i, item ->
+            val e = result.state.items[i]
+            item.copy(counted = e.counted, completedAt = e.completedAt)
+        }
+        val finished = result.state.finished
+        val updated = s.copy(
+            items = items,
+            currentIndex = result.state.currentIndex.coerceAtMost(items.size),
+            status = if (finished) SessionStatus.COMPLETED else s.status,
+            finishedAt = if (finished) t else s.finishedAt,
+            updatedAt = t,
+            ringLastCount = ringValue,
+        )
+        save(updated)
+        for (i in result.completed) {
+            _events.tryEmit(SessionEvent.ItemCompleted(items[i].title, items.getOrNull(i + 1)?.title))
+        }
+        if (result.justFinished) {
+            _events.tryEmit(SessionEvent.Finished(s.title))
+            log.info(LogSource.APP, "Занятие «${s.title}» завершено")
+        }
+        if (result.overflow > 0) log.info(LogSource.APP, "Лишние повторения после завершения: ${result.overflow}")
+    }
+
+    private fun resetCurrentItem(s: Session): Session {
+        val state = SessionEngine.resetCurrent(s.toEngine())
+        return s.copy(
+            items = s.items.mapIndexed { i, item -> item.copy(counted = state.items[i].counted, completedAt = state.items[i].completedAt) },
+            updatedAt = now(),
+        )
+    }
+
+    private suspend fun save(s: Session) {
+        repo.saveSession(s)
+        _current.value = s
+    }
+
+    private fun Session.toEngine() = EngineState(items.map { EngineItem(it.target, it.counted, it.completedAt) }, currentIndex)
+
+    private fun now() = System.currentTimeMillis()
+}
