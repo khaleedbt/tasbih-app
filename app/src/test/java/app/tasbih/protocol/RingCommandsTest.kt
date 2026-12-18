@@ -1,0 +1,44 @@
+package app.tasbih.protocol
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class RingCommandsTest {
+    private val ts = "20261219103000123"
+
+    @Test fun diagnosticCommands() {
+        assertEquals("P02,$ts", RingCommands.deviceInfo(ts))
+        assertEquals("P12,$ts", RingCommands.counterSnapshot(ts))
+        assertEquals("P13,$ts", RingCommands.capabilities(ts))
+    }
+
+    @Test fun ackEchoesTickVerbatim() {
+        assertEquals("P07,$ts,0042", RingCommands.counterAck(ts, "0042"))
+    }
+
+    @Test fun startTaskFormat() {
+        assertEquals("P19,$ts,1,100,7,2,0,0,0", RingCommands.startTask(ts, goal = 100, taskId = 7))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun startTaskRejectsZeroGoal() {
+        RingCommands.startTask(ts, goal = 0, taskId = 1)
+    }
+
+    @Test fun encodeIsPlainUtf8WithoutTerminator() {
+        val bytes = RingCommands.encode("P02,$ts")
+        assertArrayEquals("P02,$ts".toByteArray(Charsets.US_ASCII), bytes)
+        assertEquals(21, bytes.size)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun encodeRejectsNewline() {
+        RingCommands.encode("P02,$ts\n")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun encodeRejectsNul() {
+        RingCommands.encode("P02,$ts\u0000")
+    }
+}

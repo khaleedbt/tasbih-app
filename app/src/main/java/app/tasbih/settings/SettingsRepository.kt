@@ -1,0 +1,62 @@
+package app.tasbih.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.tasbih.protocol.Q07Layout
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+data class DiagSettings(
+    /** Отвечать P07 на каждый новый Q07 (штатный обмен). */
+    val autoAck: Boolean = true,
+    val q07Layout: Q07Layout = Q07Layout(),
+    val lastAddress: String? = null,
+    val lastName: String? = null,
+)
+
+private val Context.dataStore by preferencesDataStore(name = "settings")
+
+class SettingsRepository(private val context: Context) {
+    private object Keys {
+        val autoAck = booleanPreferencesKey("auto_ack")
+        val tick = intPreferencesKey("q07_tick_index")
+        val count = intPreferencesKey("q07_count_index")
+        val channel = intPreferencesKey("q07_channel_index")
+        val lastAddress = stringPreferencesKey("last_address")
+        val lastName = stringPreferencesKey("last_name")
+    }
+
+    val settings: Flow<DiagSettings> = context.dataStore.data.map { it.toSettings() }
+
+    private fun Preferences.toSettings(): DiagSettings {
+        val d = Q07Layout()
+        return DiagSettings(
+            autoAck = this[Keys.autoAck] ?: true,
+            q07Layout = Q07Layout(
+                tickIndex = this[Keys.tick] ?: d.tickIndex,
+                countIndex = this[Keys.count] ?: d.countIndex,
+                channelIndex = this[Keys.channel] ?: d.channelIndex,
+            ),
+            lastAddress = this[Keys.lastAddress],
+            lastName = this[Keys.lastName],
+        )
+    }
+
+    suspend fun setAutoAck(value: Boolean) = context.dataStore.edit { it[Keys.autoAck] = value }
+
+    suspend fun setLayout(layout: Q07Layout) = context.dataStore.edit {
+        it[Keys.tick] = layout.tickIndex
+        it[Keys.count] = layout.countIndex
+        it[Keys.channel] = layout.channelIndex
+    }
+
+    suspend fun setLastDevice(address: String, name: String?) = context.dataStore.edit {
+        it[Keys.lastAddress] = address
+        if (name != null) it[Keys.lastName] = name else it.remove(Keys.lastName)
+    }
+}
