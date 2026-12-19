@@ -27,13 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.tasbih.prayer.PRAYER_NAMES
 import app.tasbih.prayer.PrayerCalculator
 import app.tasbih.prayer.PrayerMethods
 import app.tasbih.prayer.hhmm
 import java.time.LocalDate
 import java.time.ZoneId
 
-private val PRAYER_NAMES = listOf("Фаджр", "Зухр", "Аср", "Магриб", "Иша")
 
 /** Намазы: включение на кольце, метод, аср и сравнение «приложение / кольцо» на сегодня. */
 @Composable

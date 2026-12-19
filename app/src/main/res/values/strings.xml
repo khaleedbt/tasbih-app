@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Tasbih</string>
+    <string name="widget_ring_count_desc">Счёт на кольце</string>
+    <string name="widget_session_desc">Счёт, текущий зикр и ближайший намаз</string>
 </resources>

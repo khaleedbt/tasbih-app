@@ -39,6 +39,26 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".widget.RingCountWidgetReceiver"
+            android:exported="true"
+            android:label="Tasbih: счёт">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ring_count" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SessionWidgetReceiver"
+            android:exported="true"
+            android:label="Tasbih: зикр и намаз">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_session" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

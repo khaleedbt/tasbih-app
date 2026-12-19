@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок уведомлений (строка состояния): чётки из иконки приложения во весь размер, одним цветом. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="54.36" android:viewportHeight="54.36">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M21.78,5.62 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M33.67,9.12 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M41.79,18.48 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M43.56,30.76 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M38.41,42.03 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M27.98,48.73 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M15.58,48.73 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M5.15,42.03 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M0.00,30.76 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M1.77,18.48 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M9.89,9.12 a5.4,5.4 0 1,0 10.8,0 a5.4,5.4 0 1,0 -10.8,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M20.18,27.62 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z" />
+</vector>

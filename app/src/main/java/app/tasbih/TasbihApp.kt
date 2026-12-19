@@ -14,6 +14,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
 import app.tasbih.notify.ZikrNotifier
 
 /** Простейший контейнер зависимостей уровня приложения. */
@@ -38,10 +42,24 @@ class TasbihApp : Application() {
 
     val sessions: SessionController by lazy { SessionController(appScope, repository, controller, log) }
 
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         // Уведомление на телефоне, когда цель зикра выполнена.
         val notifier = ZikrNotifier(this)
         appScope.launch { sessions.events.collect(notifier::onEvent) }
+
+        // Виджеты: обновлять при изменении счёта, связи, занятия или места — не чаще раза в 1,5 с.
+        appScope.launch {
+            combine(
+                controller.link.map { it.phase },
+                controller.latest.map { Triple(it.ringCount, it.deviceInfo?.batteryLevel, it.deviceInfo?.charging) },
+                sessions.current.map { s -> s?.let { Triple(it.status, it.currentIndex, it.totalCounted) } },
+                controller.settings.map { listOf(it.ringLat, it.ringLon, it.prayerMethod, it.hanafiAsr) },
+            ) { a, b, c, d -> listOf(a, b, c, d) }
+                .distinctUntilChanged()
+                .sample(1_500)
+                .collect { app.tasbih.widget.TasbihWidgets.updateAll(this@TasbihApp) }
+        }
     }
 }

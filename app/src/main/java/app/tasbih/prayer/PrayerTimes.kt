@@ -56,6 +56,8 @@ object PrayerMethods {
     fun byIndex(i: Int) = all.getOrNull(i) ?: all[DEFAULT]
 }
 
+val PRAYER_NAMES = listOf("Фаджр", "Зухр", "Аср", "Магриб", "Иша")
+
 /** Время в минутах от полуночи (местное время). */
 data class DayTimes(
     val fajr: Int, val sunrise: Int, val dhuhr: Int, val asr: Int, val maghrib: Int, val isha: Int,
