@@ -84,22 +84,20 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
             RingChip(link) { nav.go(Route.Ring) }
         }
 
-        val open = session?.takeIf { it.isOpen }
-        if (open != null) {
-            val item = open.current
-            ContinueCard(
-                title = open.title,
-                zikr = item?.label ?: "",
-                counted = item?.counted ?: 0,
-                target = item?.target ?: 1,
-                step = "${open.currentIndex + 1} из ${open.items.size}",
-                paused = open.status == SessionStatus.PAUSED,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            ) { nav.go(Route.Session) }
-            Spacer(Modifier.height(16.dp))
-        }
-
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val connected = link.phase == LinkPhase.READY
+            val info = battery.deviceInfo?.takeIf { connected }
+            val onRing = battery.ringCount?.takeIf { connected }
+            GradientCard(
+                "Кольцо",
+                ringSubtitle(link) + (info?.let { batteryText(it.batteryLevel, it.charging)?.let { t -> " · $t" } } ?: ""),
+                Icons.Rounded.Bluetooth, Palette.CardForest,
+                Modifier.fillMaxWidth(),
+                iconTint = Color(0xFF163E30), iconBackground = Palette.AccentGold,
+                height = 150.dp,
+                badge = info?.let { { BatteryBadge(it.batteryLevel, it.charging) } },
+                headline = onRing?.toString(),
+            ) { nav.go(Route.Ring) }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GradientCard(
                     "Поминания", "${sequences.size} ${plural(sequences.size, "набор", "набора", "наборов")} зикров", Icons.Rounded.FormatListNumbered, Palette.CardGreen,
@@ -120,20 +118,22 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                     Modifier.weight(1f),
                 ) { nav.go(Route.History) }
             }
-            val connected = link.phase == LinkPhase.READY
-            val info = battery.deviceInfo?.takeIf { connected }
-            val onRing = battery.ringCount?.takeIf { connected }
-            GradientCard(
-                "Кольцо",
-                ringSubtitle(link) + (info?.let { batteryText(it.batteryLevel, it.charging)?.let { t -> " · $t" } } ?: ""),
-                Icons.Rounded.Bluetooth, Palette.CardForest,
-                Modifier.fillMaxWidth(),
-                iconTint = Color(0xFF163E30), iconBackground = Palette.AccentGold,
-                height = 150.dp,
-                badge = info?.let { { BatteryBadge(it.batteryLevel, it.charging) } },
-                headline = onRing?.toString(),
-            ) { nav.go(Route.Ring) }
         }
+        val open = session?.takeIf { it.isOpen }
+        if (open != null) {
+            Spacer(Modifier.height(16.dp))
+            val item = open.current
+            ContinueCard(
+                title = open.title,
+                zikr = item?.label ?: "",
+                counted = item?.counted ?: 0,
+                target = item?.target ?: 1,
+                step = "${open.currentIndex + 1} из ${open.items.size}",
+                paused = open.status == SessionStatus.PAUSED,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            ) { nav.go(Route.Session) }
+        }
+
     }
 
     when (sheet) {

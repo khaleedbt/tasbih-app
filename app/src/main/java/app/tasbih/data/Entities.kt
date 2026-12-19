@@ -78,3 +78,19 @@ data class SessionItemEntity(
     val counted: Int,
     val completedAt: Long?,
 )
+
+/**
+ * Нажатия на кольце за день — все, а не только во время зикра.
+ * [lastValue] — последнее учтённое значение счётчика кольца: от него считается прирост,
+ * в том числе нажатия, сделанные без связи (видны по Q12 после подключения).
+ */
+@Entity(tableName = "ring_day")
+data class RingDayEntity(
+    /** Местная дата, yyyy-MM-dd. */
+    @PrimaryKey val day: String,
+    val taps: Int,
+    /** Из них замечено после подключения — набрано, пока телефон не был на связи. */
+    val offlineTaps: Int,
+    val lastValue: Long,
+    val updatedAt: Long,
+)

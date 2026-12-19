@@ -38,13 +38,21 @@ class TasbihApp : Application() {
         )
     }
 
-    val repository: ZikrRepository by lazy { ZikrRepository(AppDatabase.create(this)) }
+    private val database: AppDatabase by lazy { AppDatabase.create(this) }
+
+    val repository: ZikrRepository by lazy { ZikrRepository(database) }
+
+    /** Все нажатия на кольце по дням, не только во время зикра. */
+    val ringTaps: app.tasbih.session.RingTapLog by lazy {
+        app.tasbih.session.RingTapLog(appScope, database.ringDays(), controller.countEvents)
+    }
 
     val sessions: SessionController by lazy { SessionController(appScope, repository, controller, log) }
 
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
+        ringTaps // начать запись нажатий сразу, до первого экрана
         // Уведомление на телефоне, когда цель зикра выполнена.
         val notifier = ZikrNotifier(this)
         appScope.launch { sessions.events.collect(notifier::onEvent) }

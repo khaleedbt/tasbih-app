@@ -90,3 +90,18 @@ interface SessionDao {
     @Query("DELETE FROM session WHERE id = :id")
     suspend fun delete(id: String)
 }
+
+@Dao
+interface RingDayDao {
+    @Query("SELECT * FROM ring_day ORDER BY day DESC")
+    fun observeAll(): Flow<List<RingDayEntity>>
+
+    @Query("SELECT * FROM ring_day ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun latest(): RingDayEntity?
+
+    @Query("SELECT * FROM ring_day WHERE day = :day")
+    suspend fun get(day: String): RingDayEntity?
+
+    @Upsert
+    suspend fun upsert(day: RingDayEntity)
+}
