@@ -35,7 +35,9 @@ class ZikrNotifier(private val context: Context) {
                 val next = e.nextTitle ?: return
                 "Готово: ${e.title}" to "Дальше: $next"
             }
-            is SessionEvent.Finished -> "Цель выполнена" to e.title
+            is SessionEvent.Finished ->
+                if (e.kind == app.tasbih.data.SessionKind.MEMORIZE) "Заучивание: все повторения" to e.title
+                else "Цель выполнена" to e.title
             else -> return
         }
         if (!canNotify()) return

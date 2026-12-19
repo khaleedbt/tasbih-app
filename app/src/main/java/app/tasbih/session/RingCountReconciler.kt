@@ -21,11 +21,21 @@ class RingCountReconciler(initial: Long? = null) {
     var last: Long? = initial
         private set
 
+    /** Ждём возможного обнуления (после смены задания на кольце): уменьшение — новая точка отсчёта. */
+    private var rebaseExpected = false
+
+    fun expectRebase() {
+        rebaseExpected = true
+    }
+
     fun onCount(value: Long): Change {
         val prev = last
         last = value
+        val rebase = rebaseExpected && value != prev
+        if (value != prev) rebaseExpected = false
         return when {
             prev == null -> Change.Baseline(value)
+            rebase && value < prev -> Change.Baseline(value)
             value == prev -> Change.None
             value > prev -> Change.Delta((value - prev).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
             else -> Change.Reset(prev, value.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())

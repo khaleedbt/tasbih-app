@@ -2,6 +2,7 @@ package app.tasbih.session
 
 import app.tasbih.ble.LinkPhase
 import app.tasbih.data.Session
+import app.tasbih.data.SessionKind
 import app.tasbih.data.SessionStatus
 import app.tasbih.data.SequenceStep
 import app.tasbih.data.Zikr
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -26,7 +29,7 @@ import kotlinx.coroutines.sync.withLock
 
 sealed interface SessionEvent {
     data class ItemCompleted(val title: String, val nextTitle: String?) : SessionEvent
-    data class Finished(val title: String) : SessionEvent
+    data class Finished(val title: String, val kind: SessionKind = SessionKind.ZIKR, val sourceId: String? = null) : SessionEvent
     data class RingReset(val title: String) : SessionEvent
 }
 
@@ -69,6 +72,44 @@ class SessionController(
             }
         }
         scope.launch { ring.countEvents.collect(::onRing) }
+        // Задание на кольце = остаток текущего зикра: кольцо само вибрирует, когда цель набрана.
+        scope.launch {
+            combine(current, ring.link.map { it.phase == LinkPhase.READY }.distinctUntilChanged()) { s, ready -> s to ready }
+                .collect { (s, ready) -> syncRingTask(s, ready) }
+        }
+    }
+
+    // ------------------------------------------------------------------ задание на кольце
+
+    /** Что сейчас поставлено на кольцо: занятие|пункт и цель. */
+    private var ringTask: Pair<String, Int>? = null
+
+    private suspend fun syncRingTask(emitted: Session?, ready: Boolean) {
+        if (!ready) {
+            ringTask = null // после переподключения поставим заново, с остатком
+            return
+        }
+        var s = emitted
+        val itemKey = s?.takeIf { it.status == SessionStatus.ACTIVE }?.current?.let { "${s!!.id}|${s!!.currentIndex}" }
+        if (itemKey == ringTask?.first) return
+        if (ringTask != null) {
+            // Цель только что набрана: дать кольцу довибрировать, потом менять задание.
+            kotlinx.coroutines.delay(1_500)
+            if (ring.link.value.phase != LinkPhase.READY) return
+            s = _current.value
+        }
+        val item = s?.takeIf { it.status == SessionStatus.ACTIVE }?.current
+        val key = item?.let { "${s.id}|${s.currentIndex}" }
+        if (key == ringTask?.first) return
+        mutex.withLock {
+            val goal = item?.let { it.target - it.counted }?.takeIf { it > 0 }
+            val prev = ringTask
+            if (goal == null && prev == null) return@withLock
+            reconciler.expectRebase()
+            if (ring.setZikrTask(goal, previousGoal = prev?.second)) {
+                ringTask = if (key != null && goal != null) key to goal else null
+            }
+        }
     }
 
     // ------------------------------------------------------------------ кольцо
@@ -103,6 +144,16 @@ class SessionController(
     fun startSequence(sequence: ZikrSequence) = start(sequence.name, sequence.id, sequence.steps)
 
     fun startSingle(zikr: Zikr) = start(zikr.label, null, listOf(SequenceStep(zikr, null)))
+
+    /** Заучивание: обратный отсчёт [repetitions] повторений. */
+    fun startMemorize(memorizeId: String, label: String, repetitions: Int) {
+        scope.launch {
+            mutex.withLock {
+                _current.value = repo.startMemorizeSession(memorizeId, label, repetitions, reconciler.last)
+                log.info(LogSource.APP, "Начато заучивание «$label»: $repetitions повторений")
+            }
+        }
+    }
 
     private fun start(title: String, sequenceId: String?, steps: List<SequenceStep>) {
         if (steps.isEmpty()) return
@@ -204,7 +255,7 @@ class SessionController(
             _events.tryEmit(SessionEvent.ItemCompleted(items[i].label, items.getOrNull(i + 1)?.label))
         }
         if (result.justFinished) {
-            _events.tryEmit(SessionEvent.Finished(s.title))
+            _events.tryEmit(SessionEvent.Finished(s.title, s.kind, s.sequenceId))
             log.info(LogSource.APP, "Занятие «${s.title}» завершено")
         }
         if (result.overflow > 0) log.info(LogSource.APP, "Лишние повторения после завершения: ${result.overflow}")

@@ -18,13 +18,20 @@ object RingCommands {
     fun counterAck(timestamp: String, tick: String) = "P07,$timestamp,$tick"
 
     /**
-     * Запуск задания на кольце (этап 4, пока не используется в интерфейсе).
-     * Поддержка произвольного taskId не подтверждена.
+     * Задание на кольце (как «赞念任务» в iQIBLA Life): цель [goal] нажатий, режим 2 — новое задание.
+     * По достижении цели кольцо присылает Q20. → Q19.
      */
     fun startTask(timestamp: String, goal: Int, taskId: Int): String {
         require(goal > 0) { "goal должен быть > 0" }
         require(taskId >= 0) { "taskId должен быть >= 0" }
         return "P19,$timestamp,1,$goal,$taskId,2,0,0,0"
+    }
+
+    /** Снять задание (iQIBLA Life шлёт ту же цель и taskId с вкл = 0). → Q19. */
+    fun stopTask(timestamp: String, goal: Int, taskId: Int): String {
+        require(goal > 0) { "goal должен быть > 0" }
+        require(taskId >= 0) { "taskId должен быть >= 0" }
+        return "P19,$timestamp,0,$goal,$taskId,2,0,0,0"
     }
 
     /**

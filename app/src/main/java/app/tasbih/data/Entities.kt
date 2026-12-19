@@ -43,6 +43,9 @@ data class SequenceItemEntity(
 
 enum class SessionStatus { ACTIVE, PAUSED, COMPLETED, STOPPED }
 
+/** Вид занятия: зикр (счёт вверх) или заучивание Корана (обратный отсчёт повторений). */
+enum class SessionKind { ZIKR, MEMORIZE }
+
 /**
  * Занятие. Хранит всё для восстановления после закрытия приложения:
  * текущий пункт, прогресс пунктов (session_item) и последнее учтённое значение кольца.
@@ -59,6 +62,8 @@ data class SessionEntity(
     val finishedAt: Long?,
     /** Последнее значение счётчика кольца, уже учтённое в прогрессе. */
     val ringLastCount: Long?,
+    /** Для заучивания [sequenceId] — id записи заучивания. */
+    @androidx.room.ColumnInfo(defaultValue = "ZIKR") val kind: SessionKind = SessionKind.ZIKR,
 )
 
 /** Пункт занятия — снимок зикра на момент старта, чтобы история не менялась при правке зикра. */

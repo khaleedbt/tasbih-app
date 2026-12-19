@@ -118,6 +118,10 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                     Modifier.weight(1f),
                 ) { nav.go(Route.History) }
             }
+            GradientCard(
+                "Заучивание", "Коран · обратный отсчёт", Icons.Rounded.MenuBook, Palette.CardBlue,
+                Modifier.fillMaxWidth(), height = 150.dp,
+            ) { nav.go(Route.Memorize) }
         }
         val open = session?.takeIf { it.isOpen }
         if (open != null) {

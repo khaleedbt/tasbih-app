@@ -28,6 +28,7 @@ import app.tasbih.TasbihApp
 import app.tasbih.data.RingDayEntity
 import app.tasbih.data.Session
 import app.tasbih.session.RingTapLog
+import app.tasbih.data.SessionKind
 import app.tasbih.data.SessionStatus
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -60,7 +61,10 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
                 OutlineCard(selected = s.isOpen, onClick = { expanded = if (open) null else s.id }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                (if (s.kind == SessionKind.MEMORIZE) "Заучивание: " else "") + s.title,
+                                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
                             Text(fmt.format(Date(s.startedAt)), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                         }
                         Column(horizontalAlignment = Alignment.End) {

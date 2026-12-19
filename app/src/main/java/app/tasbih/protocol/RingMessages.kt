@@ -116,6 +116,17 @@ sealed interface RingMessage {
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
+    /** Q20: задание выполнено — `Q20,<цель>,<taskId>,<начало>,<конец>,<tick>`. */
+    data class TaskDone(
+        override val raw: RawMessage,
+        val goal: Int? = null,
+        val taskId: Int? = null,
+        val start: String? = null,
+        val end: String? = null,
+        val tick: String? = null,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
     /** Q01: кольцо приняло время (ответ на P01). */
     data class TimeSyncAck(
         override val raw: RawMessage,

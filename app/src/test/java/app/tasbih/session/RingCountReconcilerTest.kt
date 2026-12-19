@@ -38,4 +38,18 @@ class RingCountReconcilerTest {
         r.forget()
         assertEquals(Change.Baseline(3), r.onCount(3))
     }
+
+    @Test fun expectedRebaseTurnsDecreaseIntoBaseline() {
+        val r = RingCountReconciler(500)
+        r.expectRebase()
+        assertEquals(Change.Baseline(0), r.onCount(0))
+        assertEquals(Change.Delta(1), r.onCount(1))
+    }
+
+    @Test fun expectedRebaseIsForgottenAfterGrowth() {
+        val r = RingCountReconciler(500)
+        r.expectRebase()
+        assertEquals(Change.Delta(1), r.onCount(501))
+        assertEquals(Change.Reset(501, 3), r.onCount(3))
+    }
 }

@@ -181,14 +181,21 @@ fun OutlineCard(
 }
 
 @Composable
-fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Pill(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 20.dp,
+    onClick: () -> Unit,
+) {
     Box(
-        Modifier
+        modifier
             .clip(CircleShape)
             .background(if (selected) Palette.Green else Palette.Surface)
             .border(1.5.dp, if (selected) Palette.Green else Palette.Line, CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = horizontalPadding, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = if (selected) Color.White else Palette.Ink)
     }

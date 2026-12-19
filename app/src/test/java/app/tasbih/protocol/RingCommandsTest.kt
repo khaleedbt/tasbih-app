@@ -77,4 +77,9 @@ class RingCommandsTest {
     @Test(expected = IllegalArgumentException::class) fun goalMustBePositive() {
         RingCommands.zikrGoal("T", 0)
     }
+
+    @Test fun taskStartAndStop() {
+        assertEquals("P19,20260101120000000,1,33,1,2,0,0,0", RingCommands.startTask("20260101120000000", 33, 1))
+        assertEquals("P19,20260101120000000,0,33,1,2,0,0,0", RingCommands.stopTask("20260101120000000", 33, 1))
+    }
 }

@@ -52,6 +52,7 @@ data class Session(
     val finishedAt: Long?,
     val ringLastCount: Long?,
     val items: List<SessionItem>,
+    val kind: SessionKind = SessionKind.ZIKR,
 ) {
     val current get() = items.getOrNull(currentIndex)
     val next get() = items.getOrNull(currentIndex + 1)
@@ -156,14 +157,28 @@ class ZikrRepository(private val db: AppDatabase) {
 
     /** Начинает занятие. Открытое занятие, если есть, останавливается и остаётся в истории. */
     suspend fun startSession(title: String, sequenceId: String?, steps: List<SequenceStep>, ringCount: Long?): Session =
+        startSession(title, sequenceId, SessionKind.ZIKR, ringCount) { id ->
+            steps.mapIndexed { i, s ->
+                SessionItemEntity(id, i, s.zikr.id, s.zikr.label, s.zikr.text, s.zikr.transliteration, s.target, 0, null)
+            }
+        }
+
+    /** Заучивание: один пункт — подпись и число повторений; [memorizeId] хранится в sequenceId. */
+    suspend fun startMemorizeSession(memorizeId: String, label: String, repetitions: Int, ringCount: Long?): Session =
+        startSession(label, memorizeId, SessionKind.MEMORIZE, ringCount) { id ->
+            listOf(SessionItemEntity(id, 0, null, label, label, null, repetitions, 0, null))
+        }
+
+    private suspend fun startSession(
+        title: String, sequenceId: String?, kind: SessionKind, ringCount: Long?,
+        buildItems: (String) -> List<SessionItemEntity>,
+    ): Session =
         db.withTransaction {
             val now = System.currentTimeMillis()
             sessionDao.stopAllOpen(now)
             val id = UUID.randomUUID().toString()
-            val session = SessionEntity(id, sequenceId, title, SessionStatus.ACTIVE, 0, now, now, null, ringCount)
-            val items = steps.mapIndexed { i, s ->
-                SessionItemEntity(id, i, s.zikr.id, s.zikr.label, s.zikr.text, s.zikr.transliteration, s.target, 0, null)
-            }
+            val session = SessionEntity(id, sequenceId, title, SessionStatus.ACTIVE, 0, now, now, null, ringCount, kind)
+            val items = buildItems(id)
             sessionDao.upsert(session)
             sessionDao.upsertItems(items)
             session.toModel(items)
@@ -209,10 +224,11 @@ private fun SessionEntity.toModel(items: List<SessionItemEntity>) = Session(
     items.sortedBy { it.position }.map {
         SessionItem(it.position, it.zikrId, it.title, it.text, it.transliteration, it.target, it.counted, it.completedAt)
     },
+    kind,
 )
 
 private fun Session.toEntity() =
-    SessionEntity(id, sequenceId, title, status, currentIndex, startedAt, updatedAt, finishedAt, ringLastCount)
+    SessionEntity(id, sequenceId, title, status, currentIndex, startedAt, updatedAt, finishedAt, ringLastCount, kind)
 
 private fun SessionItem.toEntity(sessionId: String) =
     SessionItemEntity(sessionId, position, zikrId, title, text, transliteration, target, counted, completedAt)

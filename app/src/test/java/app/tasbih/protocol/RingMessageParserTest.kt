@@ -257,4 +257,11 @@ class RingMessageParserTest {
         assertTrue(parse("Q01,20261219120000000") is RingMessage.TimeSyncAck)
         assertTrue(parse("Q09") is RingMessage.PrayerAck)
     }
+
+    @Test fun taskDone() {
+        val m = parse("Q20,33,1,20260101120000,20260101120500,20260101120000123") as RingMessage.TaskDone
+        assertEquals(33, m.goal)
+        assertEquals(1, m.taskId)
+        assertEquals("20260101120500", m.end)
+    }
 }

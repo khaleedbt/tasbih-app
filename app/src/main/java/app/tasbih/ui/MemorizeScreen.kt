@@ -1,0 +1,130 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package app.tasbih.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tasbih.TasbihApp
+import app.tasbih.memorize.DEFAULT_REPETITIONS
+import app.tasbih.memorize.MAX_REPETITIONS
+import app.tasbih.memorize.MemorizeItem
+import kotlinx.coroutines.launch
+
+/** Заучивание Корана: подпись, число повторений, обратный отсчёт на экране занятия. */
+@Composable
+fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
+    val items by app.memorize.items.collectAsStateWithLifecycle(emptyList())
+    val scope = rememberCoroutineScope()
+    var label by rememberSaveable { mutableStateOf("") }
+    var reps by rememberSaveable { mutableStateOf(DEFAULT_REPETITIONS.toString()) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val repsValue = reps.toIntOrNull()
+    val repsOk = repsValue != null && repsValue in 1..MAX_REPETITIONS
+    val canStart = label.isNotBlank() && repsOk
+
+    fun start(item: MemorizeItem) {
+        app.sessions.startMemorize(item.id, item.label, item.repetitions)
+        nav.go(Route.Session)
+    }
+
+    Column(Modifier.fillMaxSize().imePadding()) {
+        ScreenHeader("Заучивание", nav::back)
+        LazyColumn(
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item(key = "new") {
+                OutlineCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Новое", style = MaterialTheme.typography.titleMedium)
+                        Field("Что заучиваете", label, { label = it.take(120) }, placeholder = "Аль-Мульк, аяты 1–5")
+                        Text("Сколько повторений", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                        // Все варианты в один ряд: делят ширину поровну.
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(10, 20, 25, 40, 100).forEach { n ->
+                                Pill("$n", reps == "$n", Modifier.weight(1f), horizontalPadding = 0.dp) { reps = "$n" }
+                            }
+                        }
+                        Field(
+                            "Своё число", reps, { v -> reps = v.filter(Char::isDigit).take(5) },
+                            keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            error = if (reps.isNotEmpty() && !repsOk) "От 1 до $MAX_REPETITIONS" else null,
+                        )
+                        PrimaryButton("Начать · $reps → 0", Modifier.fillMaxWidth(), enabled = canStart) {
+                            scope.launch {
+                                val item = app.memorize.save(null, label, repsValue ?: DEFAULT_REPETITIONS)
+                                label = ""
+                                start(item)
+                            }
+                        }
+                    }
+                }
+            }
+            if (items.isNotEmpty()) {
+                item(key = "title") { Text("Сохранённые", style = MaterialTheme.typography.titleMedium, color = Palette.Muted) }
+            }
+            items(items, key = { it.id }) { item ->
+                OutlineCard(onClick = { start(item) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.label, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "×${item.repetitions}" + if (item.completions > 0) " · пройдено ${item.completions} ${plural(item.completions, "раз", "раза", "раз")}" else "",
+                                style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
+                            )
+                        }
+                        IconButton(onClick = { deleting = item.id }) {
+                            Icon(Icons.Rounded.DeleteOutline, "Удалить", tint = Palette.Muted)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    deleting?.let { id ->
+        val item = items.firstOrNull { it.id == id }
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Удалить?") },
+            text = { Text("«${item?.label.orEmpty()}» уберётся из списка. Прошлые занятия в истории останутся.") },
+            confirmButton = {
+                TextButton(onClick = { deleting = null; scope.launch { app.memorize.delete(id) } }) {
+                    Text("Удалить", color = Palette.Danger)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Отмена") } },
+        )
+    }
+}

@@ -37,6 +37,14 @@ object RingMessageParser {
                 "Q12" -> parseSnapshot(raw)
                 "Q13" -> parseCapabilities(raw)
                 "Q19" -> RingMessage.TaskReply(raw)
+                "Q20" -> RingMessage.TaskDone(
+                    raw,
+                    goal = raw.payload.getOrNull(0)?.trim()?.toIntOrNull(),
+                    taskId = raw.payload.getOrNull(1)?.trim()?.toIntOrNull(),
+                    start = raw.payload.getOrNull(2)?.trim(),
+                    end = raw.payload.getOrNull(3)?.trim(),
+                    tick = raw.payload.getOrNull(4)?.trim(),
+                )
                 "Q25" -> RingMessage.ScreenConfig(
                     raw,
                     screenOffTime = raw.payload.getOrNull(0)?.trim()?.toIntOrNull(),

@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tasbih.TasbihApp
 import app.tasbih.notify.ZikrNotifier
 import app.tasbih.data.Session
+import app.tasbih.data.SessionKind
 import app.tasbih.data.SessionStatus
 import app.tasbih.session.SessionEvent
 import kotlinx.coroutines.delay
@@ -119,7 +120,12 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
                 }
             }
         }
-        s.status == SessionStatus.COMPLETED -> Summary(s) {
+        s.status == SessionStatus.COMPLETED -> Summary(
+            s,
+            onAgain = if (s.kind == SessionKind.MEMORIZE && s.sequenceId != null) {
+                { app.sessions.startMemorize(s.sequenceId, s.title, s.totalTarget) }
+            } else null,
+        ) {
             app.sessions.dismissFinished()
             nav.replaceTop(Route.Home)
         }
@@ -154,8 +160,8 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Начать зикр заново?") },
-            text = { Text("Счёт текущего зикра обнулится. Счётчик на кольце не изменится.") },
+            title = { Text(if (s?.kind == SessionKind.MEMORIZE) "Начать отсчёт заново?" else "Начать зикр заново?") },
+            text = { Text("Счёт текущего пункта обнулится. Счётчик на кольце не изменится.") },
             confirmButton = { TextButton(onClick = { confirmReset = false; app.sessions.resetCurrent() }) { Text("Сбросить") } },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Отмена") } },
         )
@@ -178,7 +184,10 @@ private fun Counter(
 ) {
     val item = s.current ?: return
     val paused = s.status == SessionStatus.PAUSED
-    val progress by animateFloatAsState((item.counted.toFloat() / item.target).coerceIn(0f, 1f), label = "progress")
+    val countdown = s.kind == SessionKind.MEMORIZE
+    val done = (item.counted.toFloat() / item.target).coerceIn(0f, 1f)
+    // Заучивание: кольцо прогресса убывает вместе с числом.
+    val progress by animateFloatAsState(if (countdown) 1f - done else done, label = "progress")
     val tapEnabled = !paused && !ringCounting
 
     Column(Modifier.fillMaxSize()) {
@@ -241,8 +250,13 @@ private fun Counter(
                     drawArc(Palette.Green, -90f, 360f * progress, false, o, arc, style = Stroke(w, cap = StrokeCap.Round))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${item.counted}", style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp), color = Palette.Ink)
-                    Text("из ${item.target}", style = MaterialTheme.typography.titleMedium, color = Palette.Muted)
+                    if (countdown) {
+                        Text("${(item.target - item.counted).coerceAtLeast(0)}", style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp), color = Palette.Ink)
+                        Text("осталось из ${item.target}", style = MaterialTheme.typography.titleMedium, color = Palette.Muted)
+                    } else {
+                        Text("${item.counted}", style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp), color = Palette.Ink)
+                        Text("из ${item.target}", style = MaterialTheme.typography.titleMedium, color = Palette.Muted)
+                    }
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -293,7 +307,7 @@ private fun Counter(
 }
 
 @Composable
-private fun Summary(s: Session, onDone: () -> Unit) {
+private fun Summary(s: Session, onAgain: (() -> Unit)? = null, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
@@ -312,6 +326,9 @@ private fun Summary(s: Session, onDone: () -> Unit) {
                 }
             }
         }
-        PrimaryButton("На главную", Modifier.fillMaxWidth().padding(24.dp), onClick = onDone)
+        Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (onAgain != null) SecondaryButton("Ещё раз", Modifier.weight(1f), onClick = onAgain)
+            PrimaryButton("На главную", Modifier.weight(1f), onClick = onDone)
+        }
     }
 }

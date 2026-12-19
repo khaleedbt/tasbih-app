@@ -275,6 +275,23 @@ class RingController(
     fun setPrayerReminders(items: List<RingCommands.PrayerReminder>) =
         applySetting("напоминания о намазах") { RingCommands.prayerReminders(it, items) }
 
+    /**
+     * Задание на кольце: по достижении [goal] нажатий кольцо вибрирует (Q20).
+     * null — снять задание [previousGoal]. Возвращает false, если кольцо не на связи.
+     */
+    fun setZikrTask(goal: Int?, previousGoal: Int? = null): Boolean {
+        if (link.value.phase != LinkPhase.READY) return false
+        val ts = RingTimestamp.now()
+        val text = when {
+            goal != null && goal > 0 -> RingCommands.startTask(ts, goal, ZIKR_TASK_ID)
+            previousGoal != null && previousGoal > 0 -> RingCommands.stopTask(ts, previousGoal, ZIKR_TASK_ID)
+            else -> return false
+        }
+        log.info(source, if (goal != null) "Задание на кольце: цель $goal" else "Снимаю задание на кольце")
+        sendRaw(text)
+        return true
+    }
+
     /** Только для отладки (debug-сборка, adb): разрешены чтение и P23. */
     fun debugSend(text: String) {
         val code = text.substringBefore(',')
@@ -457,6 +474,8 @@ class RingController(
                 log.add(LogKind.PARSED, src, "Q01: кольцо приняло время")
                 scope.launch { settingsRepo.setLastTimeSync(System.currentTimeMillis()) }
             }
+            is RingMessage.TaskDone ->
+                log.add(LogKind.PARSED, src, "Q20: задание выполнено, цель ${msg.goal ?: "?"}, taskId ${msg.taskId ?: "?"}, ${msg.start ?: "?"} → ${msg.end ?: "?"}")
             is RingMessage.TaskReply -> {
                 _latest.value = _latest.value.copy(taskReply = msg)
                 log.add(LogKind.PARSED, src, "Q19 (ответ на настройку задания): ${msg.raw.payload}")
@@ -547,6 +566,9 @@ class RingController(
     }
 
     private companion object {
+        /** Номер задания от этого приложения (у iQIBLA Life — номера с сервера). */
+        const val ZIKR_TASK_ID = 1
+
         const val BATTERY_POLL_MS = 15 * 60_000L
         val RECONNECT_DELAYS_MS = longArrayOf(1_000, 1_000, 2_000, 5_000, 10_000, 20_000, 30_000)
     }

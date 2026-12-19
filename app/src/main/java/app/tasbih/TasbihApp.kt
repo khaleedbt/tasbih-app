@@ -42,6 +42,11 @@ class TasbihApp : Application() {
 
     val repository: ZikrRepository by lazy { ZikrRepository(database) }
 
+    /** Заучивание Корана. Сейчас — только на телефоне; бэкенд подключится через MemorizeSync. */
+    val memorize: app.tasbih.memorize.MemorizeRepository by lazy {
+        app.tasbih.memorize.LocalMemorizeRepository(database.memorize())
+    }
+
     /** Все нажатия на кольце по дням, не только во время зикра. */
     val ringTaps: app.tasbih.session.RingTapLog by lazy {
         app.tasbih.session.RingTapLog(appScope, database.ringDays(), controller.countEvents)
@@ -56,6 +61,14 @@ class TasbihApp : Application() {
         // Уведомление на телефоне, когда цель зикра выполнена.
         val notifier = ZikrNotifier(this)
         appScope.launch { sessions.events.collect(notifier::onEvent) }
+        // Заучивание доведено до конца — отметить у записи.
+        appScope.launch {
+            sessions.events.collect { e ->
+                if (e is app.tasbih.session.SessionEvent.Finished && e.kind == app.tasbih.data.SessionKind.MEMORIZE) {
+                    e.sourceId?.let { memorize.markCompleted(it) }
+                }
+            }
+        }
 
         // Виджеты: обновлять при изменении счёта, связи, занятия или места — не чаще раза в 1,5 с.
         appScope.launch {
