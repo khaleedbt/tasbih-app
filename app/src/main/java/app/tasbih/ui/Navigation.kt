@@ -20,6 +20,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tasbih.TasbihApp
 
 /** Экраны приложения. Маршрут — строка, чтобы стек переживал поворот экрана. */
@@ -87,6 +88,14 @@ fun TasbihRoot(app: TasbihApp) {
     LaunchedEffect(Unit) { app.sessions } // поднять SessionController (загрузка текущего занятия)
 
     BackHandler(enabled = nav.canGoBack) { nav.back() }
+
+    // «Не гасить экран телефона»: действует, пока приложение открыто.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val keepOn = app.controller.settings.collectAsStateWithLifecycle().value.keepScreenOn
+    androidx.compose.runtime.DisposableEffect(view, keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
+    }
 
     Box(Modifier.fillMaxSize().background(Palette.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
         AnimatedContent(

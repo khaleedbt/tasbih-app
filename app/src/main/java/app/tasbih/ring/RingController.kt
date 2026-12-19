@@ -39,6 +39,7 @@ data class LatestMessages(
     val counterAtMs: Long? = null,
     val snapshot: RingMessage.CounterSnapshot? = null,
     val capabilities: RingMessage.Capabilities? = null,
+    val screen: RingMessage.ScreenConfig? = null,
     val taskReply: RingMessage.TaskReply? = null,
     val recordClosed: RingMessage.RecordClosed? = null,
     val q07Received: Int = 0,
@@ -206,6 +207,10 @@ class RingController(
         }
     }
 
+    fun setKeepScreenOn(value: Boolean) {
+        scope.launch { settingsRepo.setKeepScreenOn(value) }
+    }
+
     fun setAutoReconnect(enabled: Boolean) {
         scope.launch { settingsRepo.setAutoReconnect(enabled) }
     }
@@ -224,6 +229,37 @@ class RingController(
     fun sendExperimentalP07Zero() {
         log.warn(LogSource.APP, "ЭКСПЕРИМЕНТ: отправка P07 с tick 0")
         sendRaw(RingCommands.counterAck(RingTimestamp.now(), "0"))
+    }
+
+    // ------------------------------------------------------------ настройки кольца
+
+    fun setZikrReminder(minutes: Int, from: String, to: String) =
+        applySetting("напоминание о зикре") { RingCommands.zikrReminder(it, minutes, from, to) }
+
+    fun setGoal(goal: Int) = applySetting("цель $goal") { RingCommands.zikrGoal(it, goal) }
+
+    fun flipScreen() = applySetting("переворот экрана") { RingCommands.flipScreen(it) }
+
+    fun setScreenOffTime(value: Int) = applySetting("время погасания экрана $value") { RingCommands.screenOffTime(it, value) }
+
+    /** Отправить настройку и перечитать настройки кольца, чтобы показать то, что оно приняло. */
+    private fun applySetting(title: String, build: (String) -> String) {
+        if (link.value.phase != LinkPhase.READY) return
+        val text = try {
+            build(RingTimestamp.now())
+        } catch (e: IllegalArgumentException) {
+            log.warn(source, "Настройка «$title» не отправлена: ${e.message}")
+            return
+        }
+        log.info(source, "Изменение настройки: $title")
+        scope.launch {
+            transport.send(text)
+            _lastSent.value = text
+            kotlinx.coroutines.delay(700)
+            transport.send(RingCommands.capabilities(RingTimestamp.now()))
+            kotlinx.coroutines.delay(400)
+            transport.send(RingCommands.screenConfig(RingTimestamp.now()))
+        }
     }
 
     private fun sendRaw(text: String) {
@@ -331,6 +367,10 @@ class RingController(
                 _latest.value = _latest.value.copy(capabilities = msg)
                 log.add(LogKind.PARSED, src, "Q13: задания ${msg.supportsTasks ?: "?"}, цель ${msg.goal ?: "?"}, версия протокола ${msg.protocolVersion ?: "?"}")
             }
+            is RingMessage.ScreenConfig -> {
+                _latest.value = _latest.value.copy(screen = msg)
+                log.add(LogKind.PARSED, src, "Q25: время погасания экрана ${msg.screenOffTime ?: "?"}")
+            }
             is RingMessage.TimeSyncRequest -> {
                 // Штатно отвечают P01 с часовым поясом и координатами; координаты не отправляем.
                 log.add(LogKind.PARSED, src, "R01: кольцо просит синхронизацию времени (P01 не реализован)")
@@ -390,6 +430,8 @@ class RingController(
             kotlinx.coroutines.delay(1_000)
             if (link.value.phase == LinkPhase.READY) {
                 send(DiagCommand.CAPABILITIES) // настройки кольца (P13) — только чтение
+                kotlinx.coroutines.delay(500)
+                sendRaw(RingCommands.screenConfig(RingTimestamp.now())) // экран (P25) — только чтение
                 kotlinx.coroutines.delay(500)
             }
             while (link.value.phase == LinkPhase.READY) {

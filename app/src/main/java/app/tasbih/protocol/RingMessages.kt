@@ -101,6 +101,13 @@ sealed interface RingMessage {
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
+    /** Q25: время погасания экрана [0] и настройки напоминаний о намазе [1]. */
+    data class ScreenConfig(
+        override val raw: RawMessage,
+        val screenOffTime: Int? = null,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
     /** Q19: ответ на настройку задания (не завершение зикра). */
     data class TaskReply(
         override val raw: RawMessage,

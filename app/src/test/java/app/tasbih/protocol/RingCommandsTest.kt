@@ -41,4 +41,24 @@ class RingCommandsTest {
     fun encodeRejectsNul() {
         RingCommands.encode("P02,$ts\u0000")
     }
+
+    @Test fun zikrReminderOnAndOff() {
+        assertEquals("P11,T,120,10:00#22:00", RingCommands.zikrReminder("T", 120, "10:00", "22:00"))
+        assertEquals("P11,T,0", RingCommands.zikrReminder("T", 0, "", ""))
+    }
+
+    @Test(expected = IllegalArgumentException::class) fun zikrReminderRejectsBadTime() {
+        RingCommands.zikrReminder("T", 60, "25:00", "22:00")
+    }
+
+    @Test fun goalFlipScreenOff() {
+        assertEquals("P70,T,10000", RingCommands.zikrGoal("T", 10000))
+        assertEquals("P03,T", RingCommands.flipScreen("T"))
+        assertEquals("P22,T,15", RingCommands.screenOffTime("T", 15))
+        assertEquals("P25,T", RingCommands.screenConfig("T"))
+    }
+
+    @Test(expected = IllegalArgumentException::class) fun goalMustBePositive() {
+        RingCommands.zikrGoal("T", 0)
+    }
 }

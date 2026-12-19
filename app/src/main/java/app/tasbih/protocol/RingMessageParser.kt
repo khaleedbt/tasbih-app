@@ -37,6 +37,7 @@ object RingMessageParser {
                 "Q12" -> parseSnapshot(raw)
                 "Q13" -> parseCapabilities(raw)
                 "Q19" -> RingMessage.TaskReply(raw)
+                "Q25" -> RingMessage.ScreenConfig(raw, screenOffTime = raw.payload.getOrNull(0)?.trim()?.toIntOrNull())
                 "R01" -> RingMessage.TimeSyncRequest(raw)
                 else -> RingMessage.Unknown(raw)
             }

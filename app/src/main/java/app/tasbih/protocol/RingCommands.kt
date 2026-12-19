@@ -27,6 +27,36 @@ object RingCommands {
         return "P19,$timestamp,1,$goal,$taskId,2,0,0,0"
     }
 
+    // ------------------------------------------------------------ настройки (формат из iQIBLA Life)
+
+    private val HHMM = Regex("([01]\\d|2[0-3]):[0-5]\\d")
+
+    /** Напоминание о зикре: интервал в минутах и окно «чч:мм–чч:мм»; 0 — выключить. → Q11. */
+    fun zikrReminder(timestamp: String, minutes: Int, from: String, to: String): String {
+        require(minutes in 0..1440) { "интервал 0–1440 мин" }
+        if (minutes == 0) return "P11,$timestamp,0"
+        require(HHMM.matches(from) && HHMM.matches(to)) { "время в формате чч:мм" }
+        return "P11,$timestamp,$minutes,$from#$to"
+    }
+
+    /** Цель зикра на кольце. → Q70. */
+    fun zikrGoal(timestamp: String, goal: Int): String {
+        require(goal in 1..99_999) { "цель 1–99999" }
+        return "P70,$timestamp,$goal"
+    }
+
+    /** Перевернуть экран кольца (переключатель, без значения). → Q03. */
+    fun flipScreen(timestamp: String) = "P03,$timestamp"
+
+    /** Время до погасания экрана. → Q22. */
+    fun screenOffTime(timestamp: String, value: Int): String {
+        require(value in 0..3600) { "значение 0–3600" }
+        return "P22,$timestamp,$value"
+    }
+
+    /** Настройки экрана и намаза → ответ Q25 (только чтение). */
+    fun screenConfig(timestamp: String) = "P25,$timestamp"
+
     fun encode(command: String): ByteArray {
         require(command.none { it == '\n' || it == '\r' || it == '\u0000' }) {
             "Команда не должна содержать перевод строки или NUL"

@@ -73,11 +73,6 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
     var confirmStop by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
 
-    // Экран не гаснет, пока открыт счётчик.
-    DisposableEffect(view) {
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
-    }
 
     LaunchedEffect(Unit) {
         app.sessions.events.collect { e ->

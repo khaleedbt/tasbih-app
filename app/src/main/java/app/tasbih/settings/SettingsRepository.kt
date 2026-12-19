@@ -21,6 +21,8 @@ data class DiagSettings(
     val connectOnStart: Boolean = false,
     /** Переподключаться при обрыве и при запуске. */
     val autoReconnect: Boolean = true,
+    /** Не гасить экран телефона на экране счёта. */
+    val keepScreenOn: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -36,6 +38,7 @@ class SettingsRepository(private val context: Context) {
         val lastName = stringPreferencesKey("last_name")
         val connectOnStart = booleanPreferencesKey("connect_on_start")
         val autoReconnect = booleanPreferencesKey("auto_reconnect")
+        val keepScreenOn = booleanPreferencesKey("keep_screen_on")
     }
 
     val settings: Flow<DiagSettings> = context.dataStore.data.map { it.toSettings() }
@@ -53,6 +56,7 @@ class SettingsRepository(private val context: Context) {
             lastName = this[Keys.lastName],
             connectOnStart = this[Keys.connectOnStart] ?: (this[Keys.lastAddress] != null),
             autoReconnect = this[Keys.autoReconnect] ?: true,
+            keepScreenOn = this[Keys.keepScreenOn] ?: true,
         )
     }
 
@@ -79,4 +83,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setConnectOnStart(value: Boolean) = context.dataStore.edit { it[Keys.connectOnStart] = value }
 
     suspend fun setAutoReconnect(value: Boolean) = context.dataStore.edit { it[Keys.autoReconnect] = value }
+
+    suspend fun setKeepScreenOn(value: Boolean) = context.dataStore.edit { it[Keys.keepScreenOn] = value }
 }
