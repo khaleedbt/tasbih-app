@@ -80,6 +80,24 @@ sealed interface RingMessage {
         val taskStatus: Int? = null,
         val goal: Long? = null,
         val protocolVersion: String? = null,
+        /** [0]: 0 — экран в обычном положении, иначе перевёрнут. */
+        val screenFlipped: Boolean? = null,
+        /** [1]: напоминание о намазе, первое поле до «#»: 0 выкл, 1 вкл. */
+        val prayerReminderOn: Boolean? = null,
+        /** [2]: напоминание о зикре «интервал#начало#конец», интервал в минутах, 0 — выключено. */
+        val zikrReminderMinutes: Int? = null,
+        val zikrReminderFrom: String? = null,
+        val zikrReminderTo: String? = null,
+        /** [3]: яркость. */
+        val brightness: Int? = null,
+        /** [4]: язык интерфейса кольца, индекс (11 — русский). */
+        val language: Int? = null,
+        /** [8]: ID зикра на кольце. */
+        val zikrId: Int? = null,
+        /** [9]: времена намазов «чч:мм#…». */
+        val prayerTimes: List<String> = emptyList(),
+        /** [17]: энергосбережение, если кольцо присылает. */
+        val powerSave: Boolean? = null,
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 

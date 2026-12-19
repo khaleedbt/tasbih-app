@@ -31,6 +31,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -249,4 +251,16 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, color: Color = 
         border = BorderStroke(1.5.dp, Palette.Line),
         contentPadding = PaddingValues(horizontal = 24.dp),
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = color) }
+}
+
+/** Круглая кнопка «+» в правом нижнем углу. Вызывать внутри Box на весь экран. */
+@Composable
+fun androidx.compose.foundation.layout.BoxScope.AddFab(description: String, onClick: () -> Unit) {
+    androidx.compose.material3.FloatingActionButton(
+        onClick = onClick,
+        containerColor = Palette.Green,
+        contentColor = Color.White,
+        shape = CircleShape,
+        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(24.dp).size(64.dp),
+    ) { Icon(Icons.Rounded.Add, description, modifier = Modifier.size(30.dp)) }
 }

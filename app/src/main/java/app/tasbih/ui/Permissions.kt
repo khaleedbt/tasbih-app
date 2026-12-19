@@ -55,7 +55,7 @@ fun locationOk(context: Context): Boolean {
  * Иначе объясняет, что нужно сделать. Режим имитатора доступен всегда через [onSimulator].
  */
 @Composable
-fun BluetoothGate(onSimulator: () -> Unit, content: @Composable () -> Unit) {
+fun BluetoothGate(onSimulator: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -111,7 +111,9 @@ fun BluetoothGate(onSimulator: () -> Unit, content: @Composable () -> Unit) {
                 }) { Text("Открыть настройки геолокации") }
             }
         }
-        Text("Без кольца можно проверить интерфейс в режиме имитатора.", style = MaterialTheme.typography.bodySmall)
-        Button(onClick = onSimulator) { Text("Режим имитатора") }
+        if (onSimulator != null) {
+            Text("Без кольца можно проверить интерфейс в режиме имитатора.", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onSimulator) { Text("Режим имитатора") }
+        }
     }
 }

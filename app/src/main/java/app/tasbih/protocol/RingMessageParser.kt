@@ -140,12 +140,26 @@ object RingMessageParser {
 
     private fun parseCapabilities(raw: RawMessage): RingMessage.Capabilities {
         val f = Fields(raw)
+        // Разбор по образцу iQIBLA Life (qa/g.java, ветка "Q13").
+        val reminder = f.str(2)?.split('#')
+        val interval = reminder?.getOrNull(0)?.toIntOrNull()
+        fun time(s: String?) = s?.takeIf { it.isNotBlank() && !it.startsWith("255") }
         return RingMessage.Capabilities(
             raw,
             supportsTasks = f.str(5)?.let { it == "1" },
             taskStatus = f.int(6, "статус задания"),
             goal = f.long(7, "цель"),
             protocolVersion = f.str(10),
+            screenFlipped = f.str(0)?.let { it != "0" },
+            prayerReminderOn = f.str(1)?.substringBefore('#')?.toIntOrNull()?.let { it == 1 },
+            zikrReminderMinutes = interval,
+            zikrReminderFrom = if (interval != null && interval != 0) time(reminder.getOrNull(1)) else null,
+            zikrReminderTo = if (interval != null && interval != 0) time(reminder.getOrNull(2)) else null,
+            brightness = f.str(3)?.toIntOrNull(),
+            language = f.str(4)?.toIntOrNull(),
+            zikrId = f.str(8)?.toIntOrNull(),
+            prayerTimes = f.str(9)?.split('#')?.filter { it.isNotBlank() }.orEmpty(),
+            powerSave = f.str(17)?.toIntOrNull()?.let { it == 1 },
             problems = f.problems,
         )
     }

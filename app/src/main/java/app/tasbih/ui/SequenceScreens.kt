@@ -47,6 +47,11 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,17 +65,19 @@ import kotlinx.coroutines.launch
 @Composable
 fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
     val sequences by app.repository.sequences.collectAsStateWithLifecycle(emptyList())
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Поминания", nav::back) {
-            IconButton(onClick = { nav.go(Route.SequenceEdit(null)) }) { Icon(Icons.Rounded.Add, "Новая", tint = Palette.Green) }
-        }
+        ScreenHeader("Поминания", nav::back)
         LazyColumn(
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 8.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                DashedOption("Новое поминание", "Несколько зикров подряд, у каждого своё число", Icons.Rounded.Add) {
-                    nav.go(Route.SequenceEdit(null))
+            if (sequences.isEmpty()) {
+                item {
+                    Text(
+                        "Пока нет поминаний. Нажмите «+», чтобы собрать зикры по порядку.",
+                        style = MaterialTheme.typography.bodyLarge, color = Palette.Muted,
+                    )
                 }
             }
             items(sequences, key = { it.id }) { s ->
@@ -92,6 +99,8 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
                 }
             }
         }
+    }
+        AddFab("Новое поминание") { nav.go(Route.SequenceEdit(null)) }
     }
 }
 

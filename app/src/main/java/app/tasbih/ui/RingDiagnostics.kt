@@ -45,7 +45,7 @@ fun RingDiagnostics(controller: RingController, onBack: () -> Unit) {
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text("Кольцо") },
+                    title = { Text("Отладка") },
                     navigationIcon = {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад") }
                     },

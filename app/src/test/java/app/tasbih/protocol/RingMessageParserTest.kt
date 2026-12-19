@@ -193,6 +193,24 @@ class RingMessageParserTest {
         assertEquals(0, m.taskStatus)
         assertEquals(10000L, m.goal)
         assertEquals("231101", m.protocolVersion)
+        assertEquals(true, m.screenFlipped)
+        assertEquals(true, m.prayerReminderOn)
+        assertEquals(120, m.zikrReminderMinutes)
+        assertEquals("10:00", m.zikrReminderFrom)
+        assertEquals("22:00", m.zikrReminderTo)
+        assertEquals(0, m.brightness)
+        assertEquals(11, m.language)
+        assertEquals(1000, m.zikrId)
+        assertEquals(listOf("06:08", "12:31", "15:04", "17:22", "18:49"), m.prayerTimes)
+        assertEquals(null, m.powerSave)
+    }
+
+    @Test fun q13ReminderOffHasNoTimes() {
+        val m = parse("Q13,0,0,0#255#255,2,1,0") as RingMessage.Capabilities
+        assertEquals(false, m.screenFlipped)
+        assertEquals(false, m.prayerReminderOn)
+        assertEquals(0, m.zikrReminderMinutes)
+        assertEquals(null, m.zikrReminderFrom)
     }
 
     @Test fun r01IsTimeSyncRequest() {

@@ -34,6 +34,8 @@ sealed interface Route {
     data object Session : Route { override val key = "session" }
     data object History : Route { override val key = "history" }
     data object Ring : Route { override val key = "ring" }
+    /** Отладка: открывается семью нажатиями на строку «Прошивка» на экране кольца. */
+    data object Debug : Route { override val key = "debug" }
 
     companion object {
         fun parse(key: String): Route = when {
@@ -44,6 +46,7 @@ sealed interface Route {
             key == "session" -> Session
             key == "history" -> History
             key == "ring" -> Ring
+            key == "debug" -> Debug
             else -> Home
         }
     }
@@ -99,7 +102,8 @@ fun TasbihRoot(app: TasbihApp) {
                 is Route.SequenceEdit -> SequenceEditScreen(app, nav, route.id)
                 Route.Session -> SessionScreen(app, nav)
                 Route.History -> HistoryScreen(app, nav)
-                Route.Ring -> RingDiagnostics(app.controller, onBack = nav::back)
+                Route.Ring -> RingScreen(app, nav)
+                Route.Debug -> RingDiagnostics(app.controller, onBack = nav::back)
             }
         }
     }

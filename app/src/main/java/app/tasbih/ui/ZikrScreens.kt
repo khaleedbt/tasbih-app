@@ -2,6 +2,7 @@ package app.tasbih.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,16 +55,15 @@ import kotlinx.coroutines.launch
 @Composable
 fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
     val zikrs by app.repository.zikrs.collectAsStateWithLifecycle(emptyList())
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Мои зикры", nav::back) {
-            IconButton(onClick = { nav.go(Route.ZikrEdit(null)) }) { Icon(Icons.Rounded.Add, "Новый зикр", tint = Palette.Green) }
-        }
+        ScreenHeader("Мои зикры", nav::back)
         LazyColumn(
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 8.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item {
-                DashedOption("Новый зикр", "Текст, транскрипция и число повторений", Icons.Rounded.Add) { nav.go(Route.ZikrEdit(null)) }
+            if (zikrs.isEmpty()) {
+                item { Text("Пока нет зикров. Нажмите «+», чтобы добавить.", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted) }
             }
             items(zikrs, key = { it.id }) { z ->
                 OutlineCard(onClick = { nav.go(Route.ZikrEdit(z.id)) }) {
@@ -87,6 +87,8 @@ fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
                 }
             }
         }
+    }
+    AddFab("Новый зикр") { nav.go(Route.ZikrEdit(null)) }
     }
 }
 

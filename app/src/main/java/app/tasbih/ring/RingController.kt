@@ -388,6 +388,10 @@ class RingController(
         batteryPoll?.cancel()
         batteryPoll = scope.launch {
             kotlinx.coroutines.delay(1_000)
+            if (link.value.phase == LinkPhase.READY) {
+                send(DiagCommand.CAPABILITIES) // настройки кольца (P13) — только чтение
+                kotlinx.coroutines.delay(500)
+            }
             while (link.value.phase == LinkPhase.READY) {
                 send(DiagCommand.DEVICE_INFO)
                 kotlinx.coroutines.delay(BATTERY_POLL_MS)
