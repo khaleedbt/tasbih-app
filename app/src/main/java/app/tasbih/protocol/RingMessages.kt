@@ -120,6 +120,12 @@ sealed interface RingMessage {
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
+    /** Q09: кольцо приняло настройки намазов (ответ на P09). */
+    data class PrayerAck(
+        override val raw: RawMessage,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
     /** R01: кольцо просит синхронизировать время (штатно — P01). */
     data class TimeSyncRequest(
         override val raw: RawMessage,

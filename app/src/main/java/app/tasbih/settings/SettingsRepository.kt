@@ -30,6 +30,9 @@ data class DiagSettings(
     val ringLon: Double? = null,
     /** Когда кольцо последний раз подтвердило время (Q01), мс. */
     val lastTimeSyncMs: Long? = null,
+    /** Метод расчёта намазов (номер на кольце, см. PrayerMethods); null — не выбирался в приложении. */
+    val prayerMethod: Int? = null,
+    val hanafiAsr: Boolean = false,
 ) {
     val hasRingLocation: Boolean get() = ringLat != null && ringLon != null
 }
@@ -51,6 +54,8 @@ class SettingsRepository(private val context: Context) {
         val ringLat = doublePreferencesKey("ring_lat")
         val ringLon = doublePreferencesKey("ring_lon")
         val lastTimeSync = longPreferencesKey("last_time_sync")
+        val prayerMethod = intPreferencesKey("prayer_method")
+        val hanafiAsr = booleanPreferencesKey("hanafi_asr")
     }
 
     val settings: Flow<DiagSettings> = context.dataStore.data.map { it.toSettings() }
@@ -72,6 +77,8 @@ class SettingsRepository(private val context: Context) {
             ringLat = this[Keys.ringLat],
             ringLon = this[Keys.ringLon],
             lastTimeSyncMs = this[Keys.lastTimeSync],
+            prayerMethod = this[Keys.prayerMethod],
+            hanafiAsr = this[Keys.hanafiAsr] ?: false,
         )
     }
 
@@ -108,6 +115,11 @@ class SettingsRepository(private val context: Context) {
         } else {
             it[Keys.ringLat] = roundCoord(lat); it[Keys.ringLon] = roundCoord(lon)
         }
+    }
+
+    suspend fun setPrayer(method: Int, hanafiAsr: Boolean) = context.dataStore.edit {
+        it[Keys.prayerMethod] = method
+        it[Keys.hanafiAsr] = hanafiAsr
     }
 
     suspend fun setLastTimeSync(ms: Long) = context.dataStore.edit { it[Keys.lastTimeSync] = ms }

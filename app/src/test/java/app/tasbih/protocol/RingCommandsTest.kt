@@ -64,6 +64,12 @@ class RingCommandsTest {
         assertEquals("P01,T,1,1,-5.5,-33.87000,-151.21000", RingCommands.timeSync("T", false, -5.5, -33.87, -151.21))
     }
 
+    @Test fun prayerSettingsFormat() {
+        assertEquals("P09,T,1,3,0,55.75000,37.62000,3.0", RingCommands.prayerSettings("T", true, 3, false, 55.75, 37.62, 3.0))
+        assertEquals("P09,T,1,12,1,55.75000,37.62000,3.0", RingCommands.prayerSettings("T", true, 12, true, 55.75, 37.62, 3.0))
+        assertEquals("P09,T,0", RingCommands.prayerSettings("T", false, 3, false, 0.0, 0.0, 3.0))
+    }
+
     @Test(expected = IllegalArgumentException::class) fun timeSyncRejectsBadLatitude() {
         RingCommands.timeSync("T", true, 3.0, 91.0, 0.0)
     }

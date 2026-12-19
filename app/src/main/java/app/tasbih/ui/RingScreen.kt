@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tasbih.TasbihApp
+import app.tasbih.prayer.PrayerMethods
 import app.tasbih.ble.LinkPhase
 import app.tasbih.protocol.RingMessage
 import app.tasbih.ring.DiagCommand
@@ -170,8 +171,6 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                 SettingRow("Задания", ring.supportsTasks?.let { if (it) "поддерживаются" else "нет" })
                 SettingRow("Язык кольца", ring.language?.let { RING_LANGUAGES.getOrNull(it) ?: "№$it" })
                 SettingRow("Яркость", ring.brightness?.let { "уровень $it" })
-                SettingRow("Напоминание о намазе", ring.prayerReminderOn?.let { if (it) "включено" else "выключено" })
-                if (ring.prayerTimes.isNotEmpty()) SettingRow("Времена намазов", ring.prayerTimes.joinToString("  "))
                 ring.powerSave?.let { SettingRow("Энергосбережение", if (it) "включено" else "выключено") }
             }
             Text(
@@ -203,6 +202,21 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                 "Пока место не задано, часы кольца не сверяются: вместе со временем кольцу нужны координаты."
             },
             style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+        )
+
+        // ------------------------------------------------------------ намазы
+        PrayerSection(
+            ready = ready,
+            hasLocation = settings.hasRingLocation,
+            lat = settings.ringLat, lon = settings.ringLon,
+            method = settings.prayerMethod ?: PrayerMethods.DEFAULT,
+            methodChosen = settings.prayerMethod != null,
+            hanafi = settings.hanafiAsr,
+            ringOn = ring?.prayerReminderOn,
+            ringTimes = ring?.prayerTimes.orEmpty(),
+            onEnabled = { on -> controller.setPrayer(on, settings.prayerMethod ?: PrayerMethods.DEFAULT, settings.hanafiAsr) },
+            onMethod = { editing = Edit.PRAYER_METHOD },
+            onAsr = { editing = Edit.ASR },
         )
 
         // ------------------------------------------------------------ приложение
@@ -262,6 +276,13 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
             confirmButton = { TextButton(onClick = { controller.flipScreen(); editing = null }) { Text("Перевернуть", color = Palette.Green) } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text("Отмена") } },
         )
+        Edit.PRAYER_METHOD -> PrayerMethodDialog(
+            settings.prayerMethod ?: PrayerMethods.DEFAULT,
+            onDismiss = { editing = null },
+        ) { m -> controller.setPrayer(true, m, settings.hanafiAsr); editing = null }
+        Edit.ASR -> AsrDialog(settings.hanafiAsr, onDismiss = { editing = null }) { h ->
+            controller.setPrayer(true, settings.prayerMethod ?: PrayerMethods.DEFAULT, h); editing = null
+        }
         Edit.LOCATION -> RingLocationDialog(
             settings.ringLat, settings.ringLon,
             onDismiss = { editing = null },
@@ -272,7 +293,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
     }
 }
 
-private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, LOCATION }
+private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, LOCATION, PRAYER_METHOD, ASR }
 
 /** «сегодня в 14:02» / «18.12 в 09:30». */
 private fun syncedText(ms: Long): String {
@@ -380,7 +401,7 @@ private fun GoalDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) -> Un
 }
 
 @Composable
-private fun SettingRow(title: String, value: String?, onClick: (() -> Unit)? = null) {
+internal fun SettingRow(title: String, value: String?, onClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth()
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }

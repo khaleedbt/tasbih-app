@@ -254,6 +254,27 @@ class RingController(
     fun setZikrReminder(minutes: Int, from: String, to: String) =
         applySetting("напоминание о зикре") { RingCommands.zikrReminder(it, minutes, from, to) }
 
+    /**
+     * Намазы на кольце: метод, аср и включение. Координаты и пояс — те же, что для часов.
+     * Метод запоминается в приложении: кольцо его не сообщает.
+     */
+    fun setPrayer(enabled: Boolean, method: Int, hanafiAsr: Boolean) {
+        val st = settings.value
+        val lat = st.ringLat
+        val lon = st.ringLon
+        if (lat == null || lon == null) {
+            log.warn(source, "P09 не отправлен: координаты для кольца не заданы")
+            return
+        }
+        scope.launch { settingsRepo.setPrayer(method, hanafiAsr) }
+        applySetting("намазы: ${if (enabled) "метод $method, аср ${if (hanafiAsr) "ханафи" else "стандарт"}" else "выкл"}") {
+            RingCommands.prayerSettings(it, enabled, method, hanafiAsr, lat, lon, utcOffsetHours())
+        }
+    }
+
+    private fun utcOffsetHours(): Double =
+        java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).totalSeconds / 3600.0
+
     fun setGoal(goal: Int) = applySetting("цель $goal") { RingCommands.zikrGoal(it, goal) }
 
     fun flipScreen() = applySetting("переворот экрана") { RingCommands.flipScreen(it) }
@@ -277,8 +298,7 @@ class RingController(
             return false
         }
         if (link.value.phase != LinkPhase.READY) return false
-        val offsetSec = java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).totalSeconds
-        val cmd = RingCommands.timeSync(RingTimestamp.now(), is24Hour(), offsetSec / 3600.0, lat, lon)
+        val cmd = RingCommands.timeSync(RingTimestamp.now(), is24Hour(), utcOffsetHours(), lat, lon)
         log.info(source, "Синхронизация часов кольца ($reason)")
         lastTimeSyncSentMs = now
         sendRaw(cmd)
@@ -417,6 +437,7 @@ class RingController(
                 log.add(LogKind.PARSED, src, "R01: кольцо просит синхронизацию времени")
                 syncTime("ответ на R01")
             }
+            is RingMessage.PrayerAck -> log.add(LogKind.PARSED, src, "Q09: кольцо приняло настройки намазов")
             is RingMessage.TimeSyncAck -> {
                 log.add(LogKind.PARSED, src, "Q01: кольцо приняло время")
                 scope.launch { settingsRepo.setLastTimeSync(System.currentTimeMillis()) }

@@ -38,6 +38,22 @@ object RingCommands {
         return "P01,$timestamp,${if (is24h) 0 else 1},1,$utcOffsetHours,${fmt(lat)},${fmt(lon)}"
     }
 
+    /**
+     * Намазы на кольце (формат iQIBLA Life, «常规惯例»): метод расчёта, мазхаб для аср
+     * (0 — стандарт, 1 — ханафи), координаты и пояс; кольцо само считает времена. → Q09.
+     * [enabled] = false — `P09,ts,0`, выключить намазы на кольце.
+     */
+    fun prayerSettings(
+        timestamp: String, enabled: Boolean, method: Int, hanafiAsr: Boolean,
+        lat: Double, lon: Double, utcOffsetHours: Double,
+    ): String {
+        if (!enabled) return "P09,$timestamp,0"
+        require(method in 0..20) { "метод 0–20" }
+        require(lat in -90.0..90.0 && lon in -180.0..180.0) { "координаты вне диапазона" }
+        val fmt = { v: Double -> String.format(java.util.Locale.US, "%.5f", v) }
+        return "P09,$timestamp,1,$method,${if (hanafiAsr) 1 else 0},${fmt(lat)},${fmt(lon)},$utcOffsetHours"
+    }
+
     // ------------------------------------------------------------ настройки (формат из iQIBLA Life)
 
     private val HHMM = Regex("([01]\\d|2[0-3]):[0-5]\\d")
