@@ -79,7 +79,7 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
                         Column(Modifier.weight(1f)) {
                             Text(s.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                s.steps.joinToString(" → ") { "${it.zikr.label} ×${it.target}" }.ifEmpty { "Пусто" },
+                                if (s.steps.isEmpty()) "Пусто" else "${s.steps.size} ${plural(s.steps.size, "зикр", "зикра", "зикров")} · ${s.total} повторений",
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                         }

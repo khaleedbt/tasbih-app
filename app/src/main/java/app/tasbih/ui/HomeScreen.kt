@@ -46,9 +46,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.rounded.BatteryAlert
-import androidx.compose.material.icons.rounded.Battery2Bar
-import androidx.compose.material.icons.rounded.Battery4Bar
+import androidx.compose.material.icons.rounded.Battery1Bar
+import androidx.compose.material.icons.rounded.Battery3Bar
+import androidx.compose.material.icons.rounded.Battery5Bar
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BatteryUnknown
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -82,7 +82,7 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Зикр", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
-            RingChip(link, battery.deviceInfo?.batteryLevel) { nav.go(Route.Ring) }
+            RingChip(link) { nav.go(Route.Ring) }
         }
 
         val open = session?.takeIf { it.isOpen }
@@ -248,10 +248,10 @@ private fun SequenceTile(s: ZikrSequence, onClick: () -> Unit) {
 }
 
 @Composable
-fun RingChip(link: LinkState, batteryLevel: Int?, onClick: () -> Unit) {
+fun RingChip(link: LinkState, onClick: () -> Unit) {
     val (text, icon, color) = when {
         link.phase == LinkPhase.READY -> Triple(
-            "Кольцо" + (batteryLevel?.let { " · ${"▮".repeat(it)}${"▯".repeat((3 - it).coerceAtLeast(0))}" } ?: ""),
+            "Кольцо",
             Icons.Rounded.BluetoothConnected, Palette.Green,
         )
         link.isBusy -> Triple("Подключение…", Icons.Rounded.BluetoothSearching, Palette.Muted)
@@ -296,27 +296,19 @@ fun batteryText(level: Int?, charging: Int?): String? = when {
 
 @Composable
 private fun BatteryBadge(level: Int?, charging: Int?) {
+    // Деления кольца 0–3 → значок батареи: полная, неполная, половина, почти пустая.
     val icon = when {
         charging == 1 || charging == 2 -> Icons.Rounded.BatteryChargingFull
         level == null -> Icons.Rounded.BatteryUnknown
         level >= 3 -> Icons.Rounded.BatteryFull
-        level == 2 -> Icons.Rounded.Battery4Bar
-        level == 1 -> Icons.Rounded.Battery2Bar
-        else -> Icons.Rounded.BatteryAlert
+        level == 2 -> Icons.Rounded.Battery5Bar
+        level == 1 -> Icons.Rounded.Battery3Bar
+        else -> Icons.Rounded.Battery1Bar
     }
     val low = charging != 1 && charging != 2 && level != null && level <= 0
-    Row(
-        Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        androidx.compose.material3.Icon(
-            icon, null,
-            tint = if (low) Color(0xFFFF9C7A) else Palette.AccentGold,
-            modifier = Modifier.size(24.dp),
-        )
-        if (level != null) {
-            Spacer(Modifier.width(6.dp))
-            Text("$level/3", style = MaterialTheme.typography.titleMedium, color = Color.White)
-        }
-    }
+    androidx.compose.material3.Icon(
+        icon, contentDescription = batteryText(level, charging),
+        tint = if (low) Color(0xFFFF9C7A) else Palette.AccentGold,
+        modifier = Modifier.size(40.dp),
+    )
 }
