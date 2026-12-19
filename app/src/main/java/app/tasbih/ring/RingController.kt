@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -45,6 +46,8 @@ data class LatestMessages(
     val q07Received: Int = 0,
     val unknownCount: Int = 0,
     val malformedCount: Int = 0,
+    /** Текущий общий счёт на кольце: последнее значение из Q07 или Q12. */
+    val ringCount: Long? = null,
 )
 
 /** Показания счётчика для занятий (см. session/SessionController). */
@@ -73,6 +76,7 @@ class RingController(
     val scanner: BleScanner,
     private val ble: GattRingTransport,
     val simulator: SimulatedRingTransport,
+    private val is24Hour: () -> Boolean = { true },
 ) {
     private val _mode = MutableStateFlow(TransportKind.BLE)
     val mode: StateFlow<TransportKind> = _mode.asStateFlow()
@@ -108,6 +112,8 @@ class RingController(
     @Volatile private var wanted: Pair<String, String?>? = null
     private var keeper: kotlinx.coroutines.Job? = null
     private var batteryPoll: kotlinx.coroutines.Job? = null
+    /** Когда последний раз отправлен P01: после подключения кольцо часто само шлёт R01. */
+    @Volatile private var lastTimeSyncSentMs = 0L
 
     private val ackPolicy = AckPolicy()
     /** Входящие обрабатываются по одному: трекер и политика не потокобезопасны. */
@@ -207,6 +213,18 @@ class RingController(
         }
     }
 
+    /** Сохранить координаты для кольца (округляются до ~1 км) и сразу сверить часы. null — забыть. */
+    fun setRingLocation(lat: Double?, lon: Double?) {
+        scope.launch {
+            settingsRepo.setRingLocation(lat, lon)
+            if (lat == null || lon == null) return@launch
+            val la = app.tasbih.settings.roundCoord(lat)
+            val lo = app.tasbih.settings.roundCoord(lon)
+            withTimeoutOrNull(2_000) { settings.first { it.ringLat == la && it.ringLon == lo } }
+            syncTime("место изменено")
+        }
+    }
+
     fun setKeepScreenOn(value: Boolean) {
         scope.launch { settingsRepo.setKeepScreenOn(value) }
     }
@@ -243,6 +261,30 @@ class RingController(
     fun setScreenOffTime(value: Int) = applySetting("время погасания экрана $value") { RingCommands.screenOffTime(it, value) }
 
     /** Отправить настройку и перечитать настройки кольца, чтобы показать то, что оно приняло. */
+    /**
+     * Часы кольца (P01): время, пояс и координаты. Без заданных пользователем координат
+     * не отправляется — иначе кольцо посчитает намазы и киблу для чужого места.
+     * @return false, если координаты не заданы или нет связи.
+     */
+    fun syncTime(reason: String = "вручную", skipIfRecent: Boolean = false): Boolean {
+        val now = System.currentTimeMillis()
+        if (skipIfRecent && now - lastTimeSyncSentMs < 5_000) return true
+        val st = settings.value
+        val lat = st.ringLat
+        val lon = st.ringLon
+        if (lat == null || lon == null) {
+            log.info(source, "P01 не отправлен ($reason): координаты для кольца не заданы")
+            return false
+        }
+        if (link.value.phase != LinkPhase.READY) return false
+        val offsetSec = java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).totalSeconds
+        val cmd = RingCommands.timeSync(RingTimestamp.now(), is24Hour(), offsetSec / 3600.0, lat, lon)
+        log.info(source, "Синхронизация часов кольца ($reason)")
+        lastTimeSyncSentMs = now
+        sendRaw(cmd)
+        return true
+    }
+
     private fun applySetting(title: String, build: (String) -> String) {
         if (link.value.phase != LinkPhase.READY) return
         val text = try {
@@ -352,7 +394,7 @@ class RingController(
                 }
             }
             is RingMessage.CounterSnapshot -> {
-                _latest.value = _latest.value.copy(snapshot = msg)
+                _latest.value = _latest.value.copy(snapshot = msg, ringCount = msg.count ?: _latest.value.ringCount)
                 log.add(LogKind.PARSED, src, "Q12: непереданных записей ${msg.unsentRecords ?: "?"}, текущий счёт ${msg.count ?: "?"}, счёт задания ${msg.taskCount ?: "?"}")
                 // Q12 даёт исходное значение до первого нажатия.
                 val count = msg.count
@@ -372,8 +414,12 @@ class RingController(
                 log.add(LogKind.PARSED, src, "Q25: время погасания экрана ${msg.screenOffTime ?: "?"}")
             }
             is RingMessage.TimeSyncRequest -> {
-                // Штатно отвечают P01 с часовым поясом и координатами; координаты не отправляем.
-                log.add(LogKind.PARSED, src, "R01: кольцо просит синхронизацию времени (P01 не реализован)")
+                log.add(LogKind.PARSED, src, "R01: кольцо просит синхронизацию времени")
+                syncTime("ответ на R01")
+            }
+            is RingMessage.TimeSyncAck -> {
+                log.add(LogKind.PARSED, src, "Q01: кольцо приняло время")
+                scope.launch { settingsRepo.setLastTimeSync(System.currentTimeMillis()) }
             }
             is RingMessage.TaskReply -> {
                 _latest.value = _latest.value.copy(taskReply = msg)
@@ -392,7 +438,7 @@ class RingController(
 
     private fun onCounter(src: LogSource, msg: RingMessage.CounterUpdate) {
         _latest.value = _latest.value.copy(
-            counter = msg, counterAtMs = System.currentTimeMillis(),
+            counter = msg, counterAtMs = System.currentTimeMillis(), ringCount = msg.count ?: _latest.value.ringCount,
             q07Received = _latest.value.q07Received + 1,
         )
         log.add(
@@ -429,6 +475,7 @@ class RingController(
         batteryPoll = scope.launch {
             kotlinx.coroutines.delay(1_000)
             if (link.value.phase == LinkPhase.READY) {
+                if (syncTime("после подключения", skipIfRecent = true)) kotlinx.coroutines.delay(500)
                 send(DiagCommand.CAPABILITIES) // настройки кольца (P13) — только чтение
                 kotlinx.coroutines.delay(500)
                 sendRaw(RingCommands.screenConfig(RingTimestamp.now())) // экран (P25) — только чтение

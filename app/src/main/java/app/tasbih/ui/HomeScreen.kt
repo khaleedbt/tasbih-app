@@ -121,7 +121,9 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                     Modifier.weight(1f),
                 ) { nav.go(Route.History) }
             }
-            val info = battery.deviceInfo?.takeIf { link.phase == LinkPhase.READY }
+            val connected = link.phase == LinkPhase.READY
+            val info = battery.deviceInfo?.takeIf { connected }
+            val onRing = battery.ringCount?.takeIf { connected }
             GradientCard(
                 "Кольцо",
                 ringSubtitle(link) + (info?.let { batteryText(it.batteryLevel, it.charging)?.let { t -> " · $t" } } ?: ""),
@@ -130,6 +132,7 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                 iconTint = Color(0xFF163E30), iconBackground = Palette.AccentGold,
                 height = 150.dp,
                 badge = info?.let { { BatteryBadge(it.batteryLevel, it.charging) } },
+                headline = onRing?.toString(),
             ) { nav.go(Route.Ring) }
         }
 

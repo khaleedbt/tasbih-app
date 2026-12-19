@@ -251,4 +251,9 @@ class RingMessageParserTest {
         assertEquals(1, parts.size)
         assertTrue(RingMessageParser.parse(parts[0]) is RingMessage.Malformed)
     }
+
+    @Test fun timeSyncMessages() {
+        assertTrue(parse("R01,20261219120000000") is RingMessage.TimeSyncRequest)
+        assertTrue(parse("Q01,20261219120000000") is RingMessage.TimeSyncAck)
+    }
 }

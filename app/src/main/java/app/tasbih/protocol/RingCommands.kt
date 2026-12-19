@@ -27,6 +27,17 @@ object RingCommands {
         return "P19,$timestamp,1,$goal,$taskId,2,0,0,0"
     }
 
+    /**
+     * Часы кольца (формат iQIBLA Life): локальное время в [timestamp], 12/24 ч,
+     * смещение пояса в часах (с летним временем) и координаты для намазов и киблы. → Q01.
+     */
+    fun timeSync(timestamp: String, is24h: Boolean, utcOffsetHours: Double, lat: Double, lon: Double): String {
+        require(lat in -90.0..90.0 && lon in -180.0..180.0) { "координаты вне диапазона" }
+        require(utcOffsetHours in -14.0..14.0) { "смещение пояса -14…14 ч" }
+        val fmt = { v: Double -> String.format(java.util.Locale.US, "%.5f", v) }
+        return "P01,$timestamp,${if (is24h) 0 else 1},1,$utcOffsetHours,${fmt(lat)},${fmt(lon)}"
+    }
+
     // ------------------------------------------------------------ настройки (формат из iQIBLA Life)
 
     private val HHMM = Regex("([01]\\d|2[0-3]):[0-5]\\d")

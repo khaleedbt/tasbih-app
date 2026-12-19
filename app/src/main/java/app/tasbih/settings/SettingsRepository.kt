@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.tasbih.protocol.Q07Layout
@@ -23,7 +25,14 @@ data class DiagSettings(
     val autoReconnect: Boolean = true,
     /** Не гасить экран телефона на экране счёта. */
     val keepScreenOn: Boolean = true,
-)
+    /** Координаты для кольца (округлены до ~1 км); null — не заданы, время не синхронизируется. */
+    val ringLat: Double? = null,
+    val ringLon: Double? = null,
+    /** Когда кольцо последний раз подтвердило время (Q01), мс. */
+    val lastTimeSyncMs: Long? = null,
+) {
+    val hasRingLocation: Boolean get() = ringLat != null && ringLon != null
+}
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -39,6 +48,9 @@ class SettingsRepository(private val context: Context) {
         val connectOnStart = booleanPreferencesKey("connect_on_start")
         val autoReconnect = booleanPreferencesKey("auto_reconnect")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
+        val ringLat = doublePreferencesKey("ring_lat")
+        val ringLon = doublePreferencesKey("ring_lon")
+        val lastTimeSync = longPreferencesKey("last_time_sync")
     }
 
     val settings: Flow<DiagSettings> = context.dataStore.data.map { it.toSettings() }
@@ -57,6 +69,9 @@ class SettingsRepository(private val context: Context) {
             connectOnStart = this[Keys.connectOnStart] ?: (this[Keys.lastAddress] != null),
             autoReconnect = this[Keys.autoReconnect] ?: true,
             keepScreenOn = this[Keys.keepScreenOn] ?: true,
+            ringLat = this[Keys.ringLat],
+            ringLon = this[Keys.ringLon],
+            lastTimeSyncMs = this[Keys.lastTimeSync],
         )
     }
 
@@ -85,4 +100,17 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAutoReconnect(value: Boolean) = context.dataStore.edit { it[Keys.autoReconnect] = value }
 
     suspend fun setKeepScreenOn(value: Boolean) = context.dataStore.edit { it[Keys.keepScreenOn] = value }
+
+    /** Координаты округляются до 2 знаков (~1 км). null — забыть. */
+    suspend fun setRingLocation(lat: Double?, lon: Double?) = context.dataStore.edit {
+        if (lat == null || lon == null) {
+            it.remove(Keys.ringLat); it.remove(Keys.ringLon)
+        } else {
+            it[Keys.ringLat] = roundCoord(lat); it[Keys.ringLon] = roundCoord(lon)
+        }
+    }
+
+    suspend fun setLastTimeSync(ms: Long) = context.dataStore.edit { it[Keys.lastTimeSync] = ms }
 }
+
+fun roundCoord(v: Double): Double = Math.round(v * 100.0) / 100.0

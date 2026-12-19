@@ -180,6 +180,31 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
             )
         }
 
+        // ------------------------------------------------------------ часы и место
+        Text("Часы и место", style = MaterialTheme.typography.titleLarge)
+        OutlineCard {
+            val lat = settings.ringLat
+            val lon = settings.ringLon
+            SettingRow(
+                "Место для намазов",
+                if (lat != null && lon != null) coordText(lat, lon) else "не задано",
+                onClick = { editing = Edit.LOCATION },
+            )
+            SettingRow("Часы кольца", settings.lastTimeSyncMs?.let { "сверены " + syncedText(it) } ?: "не сверены")
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton("Сверить часы", Modifier.fillMaxWidth(), enabled = ready && settings.hasRingLocation) {
+                controller.syncTime()
+            }
+        }
+        Text(
+            if (settings.hasRingLocation) {
+                "Часы сверяются при каждом подключении и по запросу кольца: время, часовой пояс и место."
+            } else {
+                "Пока место не задано, часы кольца не сверяются: вместе со временем кольцу нужны координаты."
+            },
+            style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+        )
+
         // ------------------------------------------------------------ приложение
         Text("Приложение", style = MaterialTheme.typography.titleLarge)
         OutlineCard {
@@ -237,11 +262,26 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
             confirmButton = { TextButton(onClick = { controller.flipScreen(); editing = null }) { Text("Перевернуть", color = Palette.Green) } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text("Отмена") } },
         )
+        Edit.LOCATION -> RingLocationDialog(
+            settings.ringLat, settings.ringLon,
+            onDismiss = { editing = null },
+            onSave = { la, lo -> controller.setRingLocation(la, lo); editing = null },
+            onForget = { controller.setRingLocation(null, null); editing = null },
+        )
         null -> Unit
     }
 }
 
-private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF }
+private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, LOCATION }
+
+/** «сегодня в 14:02» / «18.12 в 09:30». */
+private fun syncedText(ms: Long): String {
+    val zone = java.time.ZoneId.systemDefault()
+    val t = java.time.Instant.ofEpochMilli(ms).atZone(zone)
+    val time = java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(t)
+    return if (t.toLocalDate() == java.time.LocalDate.now(zone)) "сегодня в $time"
+    else java.time.format.DateTimeFormatter.ofPattern("dd.MM").format(t) + " в $time"
+}
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable

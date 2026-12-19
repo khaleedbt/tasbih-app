@@ -58,6 +58,16 @@ class RingCommandsTest {
         assertEquals("P25,T", RingCommands.screenConfig("T"))
     }
 
+    @Test fun timeSyncFormat() {
+        // Как в iQIBLA Life: 24ч → 0, флаг 1, пояс Double, координаты %.5f с точкой.
+        assertEquals("P01,T,0,1,3.0,55.75000,37.62000", RingCommands.timeSync("T", true, 3.0, 55.75, 37.62))
+        assertEquals("P01,T,1,1,-5.5,-33.87000,-151.21000", RingCommands.timeSync("T", false, -5.5, -33.87, -151.21))
+    }
+
+    @Test(expected = IllegalArgumentException::class) fun timeSyncRejectsBadLatitude() {
+        RingCommands.timeSync("T", true, 3.0, 91.0, 0.0)
+    }
+
     @Test(expected = IllegalArgumentException::class) fun goalMustBePositive() {
         RingCommands.zikrGoal("T", 0)
     }

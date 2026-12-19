@@ -28,6 +28,7 @@ class TasbihApp : Application() {
             scanner = BleScanner(this, log, appScope),
             ble = GattRingTransport(this, log),
             simulator = SimulatedRingTransport(log, appScope),
+            is24Hour = { android.text.format.DateFormat.is24HourFormat(this) },
         )
     }
 

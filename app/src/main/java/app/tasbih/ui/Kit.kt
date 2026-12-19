@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,8 @@ fun GradientCard(
     iconBackground: Color = Color.White.copy(alpha = 0.22f),
     height: Dp = 168.dp,
     badge: (@Composable () -> Unit)? = null,
+    /** Крупное значение между значком и [badge] (например, счёт на кольце). */
+    headline: String? = null,
     onClick: () -> Unit,
 ) {
     Box(
@@ -84,7 +87,14 @@ fun GradientCard(
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconTile(icon, iconBackground, iconTint, size = 54.dp)
-                Spacer(Modifier.weight(1f))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    if (headline != null) {
+                        Text(
+                            headline, color = Color.White, maxLines = 1,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
                 badge?.invoke()
             }
             Spacer(Modifier.weight(1f))
