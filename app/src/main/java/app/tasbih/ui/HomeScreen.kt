@@ -46,6 +46,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.Battery2Bar
+import androidx.compose.material.icons.rounded.Battery4Bar
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.BatteryUnknown
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -115,11 +121,15 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                     Modifier.weight(1f),
                 ) { nav.go(Route.History) }
             }
+            val info = battery.deviceInfo?.takeIf { link.phase == LinkPhase.READY }
             GradientCard(
-                "Кольцо", ringSubtitle(link), Icons.Rounded.Bluetooth, Palette.CardForest,
+                "Кольцо",
+                ringSubtitle(link) + (info?.let { batteryText(it.batteryLevel, it.charging)?.let { t -> " · $t" } } ?: ""),
+                Icons.Rounded.Bluetooth, Palette.CardForest,
                 Modifier.fillMaxWidth(),
                 iconTint = Color(0xFF163E30), iconBackground = Palette.AccentGold,
                 height = 150.dp,
+                badge = info?.let { { BatteryBadge(it.batteryLevel, it.charging) } },
             ) { nav.go(Route.Ring) }
         }
 
@@ -270,5 +280,43 @@ fun plural(n: Int, one: String, few: String, many: String): String {
         m10 == 1 && m100 != 11 -> one
         m10 in 2..4 && m100 !in 12..14 -> few
         else -> many
+    }
+}
+
+/** Кольцо сообщает заряд делениями 0–3 (Q02), зарядку — 0 нет, 1 идёт, 2 заряжено. */
+fun batteryText(level: Int?, charging: Int?): String? = when {
+    charging == 1 -> "заряжается"
+    charging == 2 -> "заряжено"
+    level == null -> null
+    level >= 3 -> "заряд высокий"
+    level == 2 -> "заряд средний"
+    level == 1 -> "заряд низкий"
+    else -> "нужно зарядить"
+}
+
+@Composable
+private fun BatteryBadge(level: Int?, charging: Int?) {
+    val icon = when {
+        charging == 1 || charging == 2 -> Icons.Rounded.BatteryChargingFull
+        level == null -> Icons.Rounded.BatteryUnknown
+        level >= 3 -> Icons.Rounded.BatteryFull
+        level == 2 -> Icons.Rounded.Battery4Bar
+        level == 1 -> Icons.Rounded.Battery2Bar
+        else -> Icons.Rounded.BatteryAlert
+    }
+    val low = charging != 1 && charging != 2 && level != null && level <= 0
+    Row(
+        Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(
+            icon, null,
+            tint = if (low) Color(0xFFFF9C7A) else Palette.AccentGold,
+            modifier = Modifier.size(24.dp),
+        )
+        if (level != null) {
+            Spacer(Modifier.width(6.dp))
+            Text("$level/3", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        }
     }
 }

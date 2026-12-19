@@ -106,6 +106,7 @@ class RingController(
     /** Устройство, к которому нужно держать соединение (null — пользователь отключился). */
     @Volatile private var wanted: Pair<String, String?>? = null
     private var keeper: kotlinx.coroutines.Job? = null
+    private var batteryPoll: kotlinx.coroutines.Job? = null
 
     private val ackPolicy = AckPolicy()
     /** Входящие обрабатываются по одному: трекер и политика не потокобезопасны. */
@@ -383,6 +384,15 @@ class RingController(
             log.info(source, "Запрос текущего счёта (P12) после подключения")
             send(DiagCommand.SNAPSHOT)
         }
+        // Заряд: P02 сразу после подключения и затем раз в 15 минут, пока связь есть.
+        batteryPoll?.cancel()
+        batteryPoll = scope.launch {
+            kotlinx.coroutines.delay(1_000)
+            while (link.value.phase == LinkPhase.READY) {
+                send(DiagCommand.DEVICE_INFO)
+                kotlinx.coroutines.delay(BATTERY_POLL_MS)
+            }
+        }
     }
 
     private fun chargingText(c: Int?) = when (c) {
@@ -408,6 +418,7 @@ class RingController(
     }
 
     private companion object {
+        const val BATTERY_POLL_MS = 15 * 60_000L
         val RECONNECT_DELAYS_MS = longArrayOf(1_000, 1_000, 2_000, 5_000, 10_000, 20_000, 30_000)
     }
 

@@ -59,6 +59,7 @@ fun GradientCard(
     iconTint: Color = Color.White,
     iconBackground: Color = Color.White.copy(alpha = 0.22f),
     height: Dp = 168.dp,
+    badge: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     Box(
@@ -79,7 +80,11 @@ fun GradientCard(
                 .background(Color.White.copy(alpha = 0.13f)),
         )
         Column(Modifier.padding(20.dp)) {
-            IconTile(icon, iconBackground, iconTint, size = 54.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconTile(icon, iconBackground, iconTint, size = 54.dp)
+                Spacer(Modifier.weight(1f))
+                badge?.invoke()
+            }
             Spacer(Modifier.weight(1f))
             Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
