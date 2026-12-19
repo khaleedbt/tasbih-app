@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -208,25 +209,30 @@ private fun ContinueCard(
 
 @Composable
 private fun SequenceTile(s: ZikrSequence, onClick: () -> Unit) {
-    Column(Modifier.width(200.dp).clip(CardShape).clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().height(150.dp).clip(CardShape).background(Palette.CardGreen), contentAlignment = Alignment.Center) {
+    Column(Modifier.width(168.dp)) {
+        Box(
+            Modifier.fillMaxWidth().height(112.dp).clip(TileShape).background(Palette.CardGreen).clickable(onClick = onClick),
+        ) {
             Text(
                 s.steps.firstOrNull()?.zikr?.text ?: "",
-                style = MaterialTheme.typography.titleMedium.copy(lineHeight = 28.sp),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal, lineHeight = 24.sp),
                 color = Color.White,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 56.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 14.dp, end = 14.dp, top = 12.dp),
             )
-            Box(Modifier.align(Alignment.BottomStart).padding(12.dp).clip(CircleShape).background(Color.White).padding(horizontal = 14.dp, vertical = 6.dp)) {
-                Text("${s.total}", style = MaterialTheme.typography.titleMedium)
+            Box(
+                Modifier.align(Alignment.BottomStart).padding(10.dp).clip(CircleShape).background(Color.White)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text("${s.total}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(s.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            "${s.steps.size} ${plural(s.steps.size, "зикр", "зикра", "зикров")} · ${s.total} повторений",
-            style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            "${s.steps.size} ${plural(s.steps.size, "зикр", "зикра", "зикров")}",
+            style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1,
         )
     }
 }

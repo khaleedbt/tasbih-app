@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -200,17 +202,28 @@ private fun Counter(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(
-                item.text,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 34.sp, lineHeight = 52.sp, textDirection = TextDirection.Content,
-                ),
-                textAlign = TextAlign.Center,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-            )
-            item.transliteration?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = Palette.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Palette.Surface)
+                    .border(1.5.dp, Palette.Line, RoundedCornerShape(24.dp))
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    item.text,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 24.sp, lineHeight = 38.sp, fontWeight = FontWeight.Normal,
+                        textDirection = TextDirection.Content,
+                    ),
+                    textAlign = TextAlign.Center,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                item.transliteration?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                }
             }
             Spacer(Modifier.height(28.dp))
             Box(Modifier.fillMaxWidth(0.72f).aspectRatio(1f), contentAlignment = Alignment.Center) {
@@ -227,17 +240,20 @@ private fun Counter(
                 }
             }
             Spacer(Modifier.height(20.dp))
-            Text(
-                when {
-                    paused -> "Пауза — нажатия кольца не считаются"
-                    ringCounting -> "Считает кольцо"
-                    ringBusy -> "Подключение к кольцу… Пока можно нажимать на экран"
-                    else -> "Нажимайте в любом месте экрана"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (paused) Palette.Danger else Palette.Muted,
-                textAlign = TextAlign.Center,
-            )
+            val hint = when {
+                paused -> "Пауза — нажатия кольца не считаются"
+                ringCounting -> null
+                ringBusy -> "Подключение к кольцу… Пока можно нажимать на экран"
+                else -> "Нажимайте в любом месте экрана"
+            }
+            if (hint != null) {
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (paused) Palette.Danger else Palette.Muted,
+                    textAlign = TextAlign.Center,
+                )
+            }
             s.next?.let {
                 Text("Далее: ${it.label} ×${it.target}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
             }
