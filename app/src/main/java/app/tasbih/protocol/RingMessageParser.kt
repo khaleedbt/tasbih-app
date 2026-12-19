@@ -37,15 +37,33 @@ object RingMessageParser {
                 "Q12" -> parseSnapshot(raw)
                 "Q13" -> parseCapabilities(raw)
                 "Q19" -> RingMessage.TaskReply(raw)
-                "Q25" -> RingMessage.ScreenConfig(raw, screenOffTime = raw.payload.getOrNull(0)?.trim()?.toIntOrNull())
+                "Q25" -> RingMessage.ScreenConfig(
+                    raw,
+                    screenOffTime = raw.payload.getOrNull(0)?.trim()?.toIntOrNull(),
+                    prayerReminders = parsePrayerReminders(raw.payload.getOrNull(1)),
+                )
                 "Q01" -> RingMessage.TimeSyncAck(raw)
                 "Q09" -> RingMessage.PrayerAck(raw)
+                "Q23" -> RingMessage.PrayerReminderAck(raw)
                 "R01" -> RingMessage.TimeSyncRequest(raw)
                 else -> RingMessage.Unknown(raw)
             }
         } catch (e: RuntimeException) {
             // Страховка: разбор не должен ронять приложение.
             RingMessage.Malformed(raw, listOf("Ошибка разбора: ${e.javaClass.simpleName}: ${e.message}"))
+        }
+    }
+
+    private fun parsePrayerReminders(field: String?): List<RingCommands.PrayerReminder> {
+        if (field.isNullOrBlank()) return emptyList()
+        return field.split(':').mapNotNull { item ->
+            val p = item.split('#')
+            val on = p.getOrNull(0)?.trim()?.toIntOrNull() ?: return@mapNotNull null
+            RingCommands.PrayerReminder(
+                on == 1,
+                p.getOrNull(1)?.trim()?.removePrefix("+")?.toIntOrNull() ?: 0,
+                p.getOrNull(2)?.trim()?.removePrefix("+")?.toIntOrNull() ?: 0,
+            )
         }
     }
 

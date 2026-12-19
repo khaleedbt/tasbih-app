@@ -272,6 +272,20 @@ class RingController(
         }
     }
 
+    fun setPrayerReminders(items: List<RingCommands.PrayerReminder>) =
+        applySetting("напоминания о намазах") { RingCommands.prayerReminders(it, items) }
+
+    /** Только для отладки (debug-сборка, adb): разрешены чтение и P23. */
+    fun debugSend(text: String) {
+        val code = text.substringBefore(',')
+        if (code !in setOf("P02", "P12", "P13", "P23", "P25")) {
+            log.warn(source, "Отладочная команда $code не разрешена")
+            return
+        }
+        if (code == "P23") applySetting("отладка P23") { ts -> "P23,$ts," + text.substringAfter(',') }
+        else sendRaw("$code,${RingTimestamp.now()}")
+    }
+
     private fun utcOffsetHours(): Double =
         java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).totalSeconds / 3600.0
 
@@ -431,12 +445,13 @@ class RingController(
             }
             is RingMessage.ScreenConfig -> {
                 _latest.value = _latest.value.copy(screen = msg)
-                log.add(LogKind.PARSED, src, "Q25: время погасания экрана ${msg.screenOffTime ?: "?"}")
+                log.add(LogKind.PARSED, src, "Q25: время погасания экрана ${msg.screenOffTime ?: "?"}, напоминания о намазах ${msg.prayerReminders}")
             }
             is RingMessage.TimeSyncRequest -> {
                 log.add(LogKind.PARSED, src, "R01: кольцо просит синхронизацию времени")
                 syncTime("ответ на R01")
             }
+            is RingMessage.PrayerReminderAck -> log.add(LogKind.PARSED, src, "Q23: кольцо приняло напоминания о намазах")
             is RingMessage.PrayerAck -> log.add(LogKind.PARSED, src, "Q09: кольцо приняло настройки намазов")
             is RingMessage.TimeSyncAck -> {
                 log.add(LogKind.PARSED, src, "Q01: кольцо приняло время")

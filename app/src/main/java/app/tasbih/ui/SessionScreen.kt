@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tasbih.TasbihApp
+import app.tasbih.notify.ZikrNotifier
 import app.tasbih.data.Session
 import app.tasbih.data.SessionStatus
 import app.tasbih.session.SessionEvent
@@ -70,6 +71,16 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
     val link by app.controller.link.collectAsStateWithLifecycle()
     val view = LocalView.current
     var notice by remember { mutableStateOf<String?>(null) }
+
+    // Уведомление «цель выполнена» нужно разрешение (Android 13+): спрашиваем при первом занятии.
+    val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) {}
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !ZikrNotifier(view.context).canNotify()) {
+            notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     var confirmStop by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
 

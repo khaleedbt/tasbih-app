@@ -13,6 +13,8 @@ import app.tasbih.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import app.tasbih.notify.ZikrNotifier
 
 /** Простейший контейнер зависимостей уровня приложения. */
 class TasbihApp : Application() {
@@ -35,4 +37,11 @@ class TasbihApp : Application() {
     val repository: ZikrRepository by lazy { ZikrRepository(AppDatabase.create(this)) }
 
     val sessions: SessionController by lazy { SessionController(appScope, repository, controller, log) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Уведомление на телефоне, когда цель зикра выполнена.
+        val notifier = ZikrNotifier(this)
+        appScope.launch { sessions.events.collect(notifier::onEvent) }
+    }
 }

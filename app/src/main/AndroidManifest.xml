@@ -16,6 +16,9 @@
     <!-- Координаты для часов и намазов кольца (P01): берутся один раз, хранятся только на телефоне. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <!-- Уведомление, когда цель зикра выполнена. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
     <application

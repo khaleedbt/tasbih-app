@@ -105,6 +105,8 @@ sealed interface RingMessage {
     data class ScreenConfig(
         override val raw: RawMessage,
         val screenOffTime: Int? = null,
+        /** Напоминания о пяти намазах: Q25 [1], `вкл#±a#±b` через «:». */
+        val prayerReminders: List<RingCommands.PrayerReminder> = emptyList(),
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
@@ -116,6 +118,12 @@ sealed interface RingMessage {
 
     /** Q01: кольцо приняло время (ответ на P01). */
     data class TimeSyncAck(
+        override val raw: RawMessage,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
+    /** Q23: кольцо приняло напоминания о намазах (ответ на P23). */
+    data class PrayerReminderAck(
         override val raw: RawMessage,
         override val problems: List<String> = emptyList(),
     ) : RingMessage

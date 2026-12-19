@@ -54,6 +54,18 @@ object RingCommands {
         return "P09,$timestamp,1,$method,${if (hanafiAsr) 1 else 0},${fmt(lat)},${fmt(lon)},$utcOffsetHours"
     }
 
+    /** Напоминание о намазе на кольце: включено и два сдвига в минутах (смысл проверяется). */
+    data class PrayerReminder(val on: Boolean, val a: Int = 0, val b: Int = 0)
+
+    private fun signed(v: Int) = (if (v >= 0) "+" else "-") + "%02d".format(kotlin.math.abs(v))
+
+    /** Напоминания для пяти намазов (фаджр, зухр, аср, магриб, иша), формат iQIBLA Life. → Q23. */
+    fun prayerReminders(timestamp: String, items: List<PrayerReminder>): String {
+        require(items.size == 5) { "нужно 5 намазов" }
+        require(items.all { it.a in -99..99 && it.b in -99..99 }) { "сдвиг -99…99 мин" }
+        return "P23,$timestamp," + items.joinToString(":") { "${if (it.on) 1 else 0}#${signed(it.a)}#${signed(it.b)}" }
+    }
+
     // ------------------------------------------------------------ настройки (формат из iQIBLA Life)
 
     private val HHMM = Regex("([01]\\d|2[0-3]):[0-5]\\d")
