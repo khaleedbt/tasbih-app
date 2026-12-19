@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -135,17 +134,6 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                 headline = onRing?.toString(),
             ) { nav.go(Route.Ring) }
         }
-
-        if (sequences.isNotEmpty()) {
-            Spacer(Modifier.height(32.dp))
-            SectionTitle("Мои поминания", "Все") { nav.go(Route.Sequences) }
-            Spacer(Modifier.height(12.dp))
-            LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(sequences, key = { it.id }) { s ->
-                    SequenceTile(s) { app.sessions.startSequence(s); nav.go(Route.Session) }
-                }
-            }
-        }
     }
 
     when (sheet) {
@@ -217,36 +205,6 @@ private fun ContinueCard(
                 Text("$counted / $target", style = MaterialTheme.typography.titleMedium, color = Color.White)
             }
         }
-    }
-}
-
-@Composable
-private fun SequenceTile(s: ZikrSequence, onClick: () -> Unit) {
-    Column(Modifier.width(168.dp)) {
-        Box(
-            Modifier.fillMaxWidth().height(112.dp).clip(TileShape).background(Palette.CardGreen).clickable(onClick = onClick),
-        ) {
-            Text(
-                s.steps.firstOrNull()?.zikr?.text ?: "",
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal, lineHeight = 24.sp),
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 14.dp, end = 14.dp, top = 12.dp),
-            )
-            Box(
-                Modifier.align(Alignment.BottomStart).padding(10.dp).clip(CircleShape).background(Color.White)
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-            ) {
-                Text("${s.total}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(s.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            "${s.steps.size} ${plural(s.steps.size, "зикр", "зикра", "зикров")}",
-            style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1,
-        )
     }
 }
 
