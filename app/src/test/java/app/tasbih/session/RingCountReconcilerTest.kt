@@ -12,24 +12,28 @@ class RingCountReconcilerTest {
     }
 
     @Test fun growthGivesDelta() {
-        val r = RingCountReconciler(10)
+        val r = RingCountReconciler()
+        r.onCount(10)
         assertEquals(Change.Delta(1), r.onCount(11))
         assertEquals(Change.Delta(4), r.onCount(15)) // пропущенные уведомления
     }
 
     @Test fun duplicateIsIgnored() {
-        val r = RingCountReconciler(10)
+        val r = RingCountReconciler()
+        r.onCount(10)
         assertEquals(Change.None, r.onCount(10))
     }
 
     @Test fun decreaseIsReset() {
-        val r = RingCountReconciler(57)
+        val r = RingCountReconciler()
+        r.onCount(57)
         assertEquals(Change.Reset(from = 57, countSinceReset = 0), r.onCount(0))
         assertEquals(Change.Delta(1), r.onCount(1))
     }
 
     @Test fun resetWithPressesAlreadyMade() {
-        val r = RingCountReconciler(57)
+        val r = RingCountReconciler()
+        r.onCount(57)
         assertEquals(Change.Reset(from = 57, countSinceReset = 2), r.onCount(2))
     }
 
@@ -39,25 +43,50 @@ class RingCountReconcilerTest {
         assertEquals(Change.Baseline(3), r.onCount(3))
     }
 
-    @Test fun expectedRebaseTurnsDecreaseIntoBaseline() {
-        val r = RingCountReconciler(500)
-        r.expectRebase()
-        assertEquals(Change.Baseline(0), r.onCount(0))
-        assertEquals(Change.Delta(1), r.onCount(1))
+    @Test fun afterRestartGrowthSinceSavedSumIsCounted() {
+        val r = RingCountReconciler(145)
+        assertEquals(Change.Delta(3), r.onCount(148, base = 101)) // задание продолжалось: 101 + 47
     }
 
-    @Test fun firstPressAfterTaskChangeIsCounted() {
-        // Было: общий 0 + задание 44 = 44. Новое задание обнулило счётчик задания, первое нажатие — 0 + 1.
-        val r = RingCountReconciler(44)
+    @Test fun afterRestartDroppedTaskIsBaseline() {
+        val r = RingCountReconciler(145)
+        assertEquals(Change.Baseline(101), r.onCount(101, base = 101)) // кольцо сбросило задание
+        assertEquals(Change.Delta(1), r.onCount(102, base = 101))
+    }
+
+    @Test fun pressesInTaskCount() {
+        val r = RingCountReconciler()
+        r.onCount(101, base = 101)
+        assertEquals(Change.Delta(1), r.onCount(102, base = 101))
+        assertEquals(Change.Delta(1), r.onCount(103, base = 101))
+    }
+
+    @Test fun firstPressAfterNewTaskIsCounted() {
+        // Сегодняшний случай: общий 101, задание 1 выполнено (сумма 102); новое задание обнулило
+        // счётчик задания, первое нажатие — снова сумма 102. Это нажатие, а не повтор.
+        val r = RingCountReconciler()
+        r.onCount(101, base = 101)
+        assertEquals(Change.Delta(1), r.onCount(102, base = 101))
+        r.expectRebase()
+        assertEquals(Change.Delta(1), r.onCount(102, base = 101))
+        assertEquals(Change.Delta(1), r.onCount(103, base = 101))
+    }
+
+    @Test fun taskAbsorbedIntoMainIsNotPresses() {
+        // Кольцо перенесло 10 нажатий задания в общий счётчик: 0+10 → 10+0.
+        val r = RingCountReconciler()
+        r.onCount(0, base = 0)
+        assertEquals(Change.Delta(10), r.onCount(10, base = 0))
+        r.expectRebase()
+        assertEquals(Change.None, r.onCount(10, base = 10))
+        assertEquals(Change.Delta(1), r.onCount(11, base = 10))
+    }
+
+    @Test fun replacedTaskDroppedByRingIsNotReset() {
+        // Задание с 44 заменено новым: кольцо 44 нажатия выбросило, общий не изменился.
+        val r = RingCountReconciler()
+        r.onCount(44, base = 0)
         r.expectRebase()
         assertEquals(Change.Delta(1), r.onCount(1, base = 0))
-        assertEquals(Change.Delta(1), r.onCount(2, base = 0))
-    }
-
-    @Test fun expectedRebaseIsForgottenAfterGrowth() {
-        val r = RingCountReconciler(500)
-        r.expectRebase()
-        assertEquals(Change.Delta(1), r.onCount(501))
-        assertEquals(Change.Reset(501, 3), r.onCount(3))
     }
 }

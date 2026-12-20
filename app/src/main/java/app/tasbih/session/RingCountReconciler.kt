@@ -1,12 +1,17 @@
 package app.tasbih.session
 
 /**
- * Превращает абсолютные значения счётчика кольца (Q07, Q12) в приращения.
+ * Превращает показания кольца (Q07, Q12) в приращения.
+ *
+ * У кольца два счётчика: общий ([onCount] base) и счётчик задания (value − base). Пока идёт задание
+ * (P19), нажатия идут в счётчик задания, общий стоит. Поэтому оба счётчика отслеживаются отдельно:
+ * по сумме нельзя — после обнуления задания первое нажатие даёт ту же сумму, что и до обнуления.
  *
  * - первое значение — точка отсчёта;
- * - рост — приращение на разницу (пропущенные уведомления не теряются, повторы не считаются);
- * - уменьшение — кольцо сброшено: приложение тоже сбрасывает текущий пункт, а новое
- *   значение кольца считается набранным после сброса.
+ * - рост любого счётчика — приращение (пропущенные уведомления не теряются, повторы не считаются);
+ * - приложение само обнулило задание ([expectRebase]): счётчик задания с этого момента 0; если кольцо
+ *   при этом перенесло набранное в общий счётчик, этот перенос не считается нажатиями;
+ * - общий счётчик уменьшился — кольцо сброшено: приложение тоже сбрасывает текущий пункт.
  */
 class RingCountReconciler(initial: Long? = null) {
 
@@ -18,38 +23,59 @@ class RingCountReconciler(initial: Long? = null) {
         data class Reset(val from: Long, val countSinceReset: Int) : Change
     }
 
-    var last: Long? = initial
-        private set
+    /** После перезапуска известна только сумма (из базы): первое показание сравнивается с ней. */
+    private var savedSum: Long? = initial
+    private var lastMain: Long? = null
+    private var lastTask: Long = 0
+    /** Набранное в снятом задании: кольцо может перенести его в общий счётчик. */
+    private var pendingAbsorb: Long = 0
 
-    /** Ждём возможного обнуления (после смены задания на кольце): уменьшение — новая точка отсчёта. */
-    private var rebaseExpected = false
+    /** Последняя учтённая сумма (общий + задание) — хранится в занятии. */
+    val last: Long? get() = lastMain?.let { it + lastTask } ?: savedSum
 
+    /** Приложение поставило или сняло задание: счётчик задания на кольце обнулился. */
     fun expectRebase() {
-        rebaseExpected = true
+        if (lastMain == null) return
+        pendingAbsorb += lastTask
+        lastTask = 0
     }
 
-    /**
-     * [base] — общий счётчик кольца без счётчика задания. После смены задания счётчик задания
-     * начинается с 0, поэтому нажатий после смены — value - base (а не 0: первое нажатие не теряем).
-     */
+    /** [value] — сумма, [base] — общий счётчик (по умолчанию задания нет). */
     fun onCount(value: Long, base: Long = value): Change {
-        val prev = last
-        last = value
-        val rebase = rebaseExpected && value != prev
-        if (value != prev) rebaseExpected = false
+        val main = base
+        val task = (value - base).coerceAtLeast(0)
+        val prevMain = lastMain
+        if (prevMain == null) {
+            val saved = savedSum
+            savedSum = null
+            lastMain = main
+            lastTask = task
+            // После перезапуска: прирост суммы — нажатия, сделанные пока приложение не работало.
+            return if (saved != null && value > saved) delta(value - saved) else Change.Baseline(value)
+        }
+        var dMain = main - prevMain
+        if (pendingAbsorb > 0) {
+            if (dMain >= pendingAbsorb) dMain -= pendingAbsorb
+            pendingAbsorb = 0 // перенос, если он есть, приходит сразу; дальше не ждём
+        }
+        val dTask = if (task >= lastTask) task - lastTask else task // задание обнулилось само — новое значение
+        val prevSum = prevMain + lastTask
+        lastMain = main
+        lastTask = task
         return when {
-            prev == null -> Change.Baseline(value)
-            rebase && value < prev ->
-                (value - base).takeIf { it > 0 }?.let { Change.Delta(it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
-                    ?: Change.Baseline(value)
-            value == prev -> Change.None
-            value > prev -> Change.Delta((value - prev).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-            else -> Change.Reset(prev, value.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            dMain < 0 -> Change.Reset(prevSum, (main + task).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            dMain + dTask == 0L -> Change.None
+            else -> delta(dMain + dTask)
         }
     }
 
+    private fun delta(n: Long) = Change.Delta(n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+
     /** Забыть точку отсчёта: следующее значение станет новой. */
     fun forget() {
-        last = null
+        savedSum = null
+        lastMain = null
+        lastTask = 0
+        pendingAbsorb = 0
     }
 }

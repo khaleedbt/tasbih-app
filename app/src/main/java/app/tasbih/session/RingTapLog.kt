@@ -13,32 +13,18 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/**
- * Пересчёт значения счётчика кольца в нажатия за день. Чистая логика, без базы.
- *
- * - первое значение вообще — точка отсчёта (0 нажатий);
- * - рост — прибавляется разница; если она пришла из Q12 после подключения, это нажатия без связи;
- * - уменьшение — кольцо обнулило счётчик: новое значение и есть нажатия после обнуления
- *   (что было набрано без связи до обнуления, без выгрузки истории P06 не узнать).
- */
+/** Запись нажатий за день. Чистая логика, без базы. */
 object RingTally {
-    fun apply(
-        last: RingDayEntity?, today: RingDayEntity?, day: String, value: Long, offline: Boolean, now: Long,
-        rebase: Boolean = false,
-        base: Long = value,
-    ): RingDayEntity? {
-        val prev = last?.lastValue
-        val delta = when {
-            prev == null -> 0L
-            rebase && value < prev -> (value - base).coerceAtLeast(0) // смена задания: считаем только новые нажатия
-            value >= prev -> value - prev
-            else -> value
-        }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        if (prev != null && delta == 0 && value == prev) return null
+    /**
+     * [taps] — сколько нажатий добавить (из [RingCountReconciler]), [value] — новое значение суммы
+     * счётчиков кольца (хранится как точка отсчёта после перезапуска). null — ничего не изменилось.
+     */
+    fun apply(last: RingDayEntity?, today: RingDayEntity?, day: String, value: Long, taps: Int, offline: Boolean, now: Long): RingDayEntity? {
+        if (last != null && taps == 0 && value == last.lastValue) return null
         val base = today ?: RingDayEntity(day, 0, 0, value, now)
         return base.copy(
-            taps = base.taps + delta,
-            offlineTaps = base.offlineTaps + if (offline) delta else 0,
+            taps = base.taps + taps,
+            offlineTaps = base.offlineTaps + if (offline) taps else 0,
             lastValue = value,
             updatedAt = now,
         )
@@ -57,14 +43,15 @@ class RingTapLog(
     val days: Flow<List<RingDayEntity>> = dao.observeAll()
 
     private val mutex = Mutex()
-    private var rebaseExpected = false
+    /** Точка отсчёта поднимается из базы при первом показании. */
+    private var reconciler: RingCountReconciler? = null
 
     init {
         scope.launch {
             events.collect { e ->
                 when (e) {
                     is RingCountEvent.Count -> record(e.value, e.base, offline = e.fromSnapshot)
-                    RingCountEvent.Rebase -> mutex.withLock { rebaseExpected = true }
+                    RingCountEvent.Rebase -> mutex.withLock { reconciler?.expectRebase() }
                     else -> Unit
                 }
             }
@@ -75,10 +62,14 @@ class RingTapLog(
         val now = System.currentTimeMillis()
         val day = RingTally.dayOf(now)
         val last = dao.latest()
+        val r = reconciler ?: RingCountReconciler(last?.lastValue).also { reconciler = it }
+        val taps = when (val c = r.onCount(value, base)) {
+            is RingCountReconciler.Change.Delta -> c.count
+            is RingCountReconciler.Change.Reset -> c.countSinceReset
+            else -> 0
+        }
         val today = if (last?.day == day) last else dao.get(day)
-        val rebase = rebaseExpected
-        if (last == null || value != last.lastValue) rebaseExpected = false
-        RingTally.apply(last, today, day, value, offline, now, rebase, base)?.let { dao.upsert(it) }
+        RingTally.apply(last, today, day, value, taps, offline, now)?.let { dao.upsert(it) }
     }
 
     companion object {
