@@ -52,10 +52,21 @@ class RingTapLog(
                 when (e) {
                     is RingCountEvent.Count -> record(e.value, e.base, offline = e.fromSnapshot)
                     RingCountEvent.Rebase -> mutex.withLock { reconciler?.expectRebase() }
+                    is RingCountEvent.TaskDone -> recordTaskDone(e.goal)
                     else -> Unit
                 }
             }
         }
+    }
+
+    private suspend fun recordTaskDone(goal: Int) = mutex.withLock {
+        val r = reconciler ?: return@withLock
+        val c = r.onTaskDone(goal) as? RingCountReconciler.Change.Delta ?: return@withLock
+        val now = System.currentTimeMillis()
+        val day = RingTally.dayOf(now)
+        val last = dao.latest()
+        val today = if (last?.day == day) last else dao.get(day)
+        RingTally.apply(last, today, day, r.last ?: return@withLock, c.count, offline = true, now = now)?.let { dao.upsert(it) }
     }
 
     private suspend fun record(value: Long, base: Long, offline: Boolean) = mutex.withLock {

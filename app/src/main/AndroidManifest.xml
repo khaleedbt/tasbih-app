@@ -18,6 +18,9 @@
 
     <!-- Уведомление, когда цель зикра выполнена. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Пока идёт зикр: работа в фоне с постоянным уведомлением (связь с кольцом). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
@@ -68,5 +71,9 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <service
+            android:name=".notify.SessionService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

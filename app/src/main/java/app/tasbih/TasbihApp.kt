@@ -57,10 +57,27 @@ class TasbihApp : Application() {
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
+        log.persistTo(filesDir)
         ringTaps // начать запись нажатий сразу, до первого экрана
         // Уведомление на телефоне, когда цель зикра выполнена.
         val notifier = ZikrNotifier(this)
         appScope.launch { sessions.events.collect(notifier::onEvent) }
+        // Пока зикр идёт — постоянное уведомление, чтобы Android не замораживал приложение в фоне.
+        appScope.launch {
+            sessions.current
+                .map { s ->
+                    val item = s?.takeIf { it.status == app.tasbih.data.SessionStatus.ACTIVE }?.current ?: return@map null
+                    val count = if (s.kind == app.tasbih.data.SessionKind.MEMORIZE) "осталось ${item.target - item.counted}" else "${item.counted} / ${item.target}"
+                    val step = if (s.items.size > 1) " · ${s.currentIndex + 1} из ${s.items.size}" else ""
+                    s.title to "${item.label.take(40)} · $count$step"
+                }
+                .distinctUntilChanged()
+                .sample(1_000)
+                .collect { info ->
+                    if (info == null) app.tasbih.notify.SessionService.hide(this@TasbihApp)
+                    else app.tasbih.notify.SessionService.show(this@TasbihApp, info.first, info.second)
+                }
+        }
         // Заучивание доведено до конца — отметить у записи.
         appScope.launch {
             sessions.events.collect { e ->

@@ -29,6 +29,8 @@ class RingCountReconciler(initial: Long? = null) {
     private var lastTask: Long = 0
     /** Набранное в снятом задании: кольцо может перенести его в общий счётчик. */
     private var pendingAbsorb: Long = 0
+    /** Сколько нажатий учтено в текущем задании с тех пор, как приложение его поставило. */
+    private var taskSoFar: Long = 0
 
     /** Последняя учтённая сумма (общий + задание) — хранится в занятии. */
     val last: Long? get() = lastMain?.let { it + lastTask } ?: savedSum
@@ -38,6 +40,21 @@ class RingCountReconciler(initial: Long? = null) {
         if (lastMain == null) return
         pendingAbsorb += lastTask
         lastTask = 0
+        taskSoFar = 0
+    }
+
+    /**
+     * Кольцо сообщило (Q20), что задание выполнено: счётчик задания дошёл до [goal]. Недостающее до
+     * [goal] — нажатия, которые не пришли отдельными Q07 (например, сделаны без связи, а после
+     * выполнения кольцо обнулило счётчик задания). Возвращает их как приращение.
+     */
+    fun onTaskDone(goal: Int): Change {
+        if (lastMain == null || pendingAbsorb > 0) return Change.None // задание уже сменили — это о старом
+        val missing = goal - taskSoFar
+        if (missing <= 0) return Change.None
+        taskSoFar = goal.toLong()
+        if (lastTask < goal) lastTask = goal.toLong()
+        return delta(missing)
     }
 
     /** [value] — сумма, [base] — общий счётчик (по умолчанию задания нет). */
@@ -50,6 +67,7 @@ class RingCountReconciler(initial: Long? = null) {
             savedSum = null
             lastMain = main
             lastTask = task
+            taskSoFar = task
             // После перезапуска: прирост суммы — нажатия, сделанные пока приложение не работало.
             return if (saved != null && value > saved) delta(value - saved) else Change.Baseline(value)
         }
@@ -59,6 +77,7 @@ class RingCountReconciler(initial: Long? = null) {
             pendingAbsorb = 0 // перенос, если он есть, приходит сразу; дальше не ждём
         }
         val dTask = if (task >= lastTask) task - lastTask else task // задание обнулилось само — новое значение
+        taskSoFar += dTask
         val prevSum = prevMain + lastTask
         lastMain = main
         lastTask = task

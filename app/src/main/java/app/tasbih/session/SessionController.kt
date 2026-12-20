@@ -135,6 +135,22 @@ class SessionController(
             mutex.withLock { reconciler.expectRebase() }
             return
         }
+        if (e is RingCountEvent.TaskDone) {
+            mutex.withLock {
+                val change = reconciler.onTaskDone(e.goal)
+                val s = _current.value
+                val item = s?.current
+                // Только для пункта, под который стоит задание, и не больше его остатка.
+                if (change is RingCountReconciler.Change.Delta && s != null && item != null &&
+                    s.status == SessionStatus.ACTIVE && s.ringTaskIndex == s.currentIndex
+                ) {
+                    val add = minOf(change.count, item.target - item.counted)
+                    log.info(LogSource.APP, "Q20: задание на кольце выполнено, досчитываю $add (без отдельных нажатий: ${change.count})")
+                    if (add > 0) apply(s, add, ringValue = reconciler.last)
+                }
+            }
+            return
+        }
         if (e !is RingCountEvent.Count) return
         mutex.withLock {
             val change = reconciler.onCount(e.value, e.base)

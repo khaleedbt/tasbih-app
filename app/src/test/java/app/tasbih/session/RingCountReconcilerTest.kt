@@ -89,4 +89,25 @@ class RingCountReconcilerTest {
         r.expectRebase()
         assertEquals(Change.Delta(1), r.onCount(1, base = 0))
     }
+
+    @Test fun taskDoneOfflineAddsMissingPresses() {
+        // Задание 5000: набрано 4000, связь пропала, на кольце досчитали до конца; после подключения
+        // счётчик задания уже 0, а Q20 сообщает о выполнении.
+        val r = RingCountReconciler()
+        r.onCount(342, base = 342)
+        r.expectRebase() // поставили задание
+        assertEquals(Change.Delta(4000), r.onCount(4342, base = 342))
+        assertEquals(Change.None, r.onCount(342, base = 342)) // после выполнения счётчик задания обнулён
+        assertEquals(Change.Delta(1000), r.onTaskDone(5000))
+        assertEquals(Change.None, r.onTaskDone(5000)) // повтор Q20
+    }
+
+    @Test fun taskDoneOnlineAddsNothingExtra() {
+        val r = RingCountReconciler()
+        r.onCount(101, base = 101)
+        r.expectRebase()
+        assertEquals(Change.Delta(9), r.onCount(110, base = 101))
+        assertEquals(Change.Delta(1), r.onTaskDone(10)) // Q20 раньше последнего Q07
+        assertEquals(Change.None, r.onCount(111, base = 101)) // последний Q07 уже учтён
+    }
 }

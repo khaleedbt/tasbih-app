@@ -33,9 +33,32 @@ class DiagnosticLog(private val capacity: Int = 5_000) {
     private val _entries = MutableStateFlow<List<LogEntry>>(emptyList())
     val entries: StateFlow<List<LogEntry>> = _entries.asStateFlow()
 
+    /**
+     * Журнал на диске (files/diag.log, при 4 МБ уходит в diag.1.log): чтобы разобрать случай
+     * и через несколько часов. Только на телефоне, без байтов (hex).
+     */
+    private var file: java.io.File? = null
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val fileFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+
+    fun persistTo(dir: java.io.File) {
+        file = java.io.File(dir, "diag.log")
+    }
+
+    private fun writeToFile(timeMs: Long, line: String) {
+        val f = file ?: return
+        writer.execute {
+            runCatching {
+                if (f.length() > 4L * 1024 * 1024) f.renameTo(java.io.File(f.parentFile, "diag.1.log"))
+                f.appendText(fileFmt.format(Date(timeMs)) + "  " + line + "\n")
+            }
+        }
+    }
+
     fun add(kind: LogKind, source: LogSource, text: String, hex: String? = null) {
         // Дублируем в logcat: `adb logcat -s TasbihDiag` — обмен видно в реальном времени.
         android.util.Log.i(TAG, "${source.label} ${kind.name} $text${hex?.let { "  [$it]" } ?: ""}")
+        writeToFile(System.currentTimeMillis(), "${source.label} ${kind.name} $text")
         synchronized(lock) {
             buffer.addLast(LogEntry(nextId++, System.currentTimeMillis(), kind, source, text, hex))
             while (buffer.size > capacity) buffer.removeFirst()

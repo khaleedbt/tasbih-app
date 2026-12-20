@@ -59,6 +59,8 @@ sealed interface RingCountEvent {
     data class Count(val value: Long, val tick: String?, val fromSnapshot: Boolean, val base: Long = value) : RingCountEvent
     /** Задание на кольце сменилось: сумма может упасть — следующее уменьшение не сброс, а новая точка отсчёта. */
     data object Rebase : RingCountEvent
+    /** Q20: задание [taskId] выполнено — на кольце набрано [goal] нажатий задания (в том числе без связи). */
+    data class TaskDone(val goal: Int, val taskId: Int?) : RingCountEvent
     data object LinkReady : RingCountEvent
     data object LinkLost : RingCountEvent
 }
@@ -488,8 +490,10 @@ class RingController(
                 log.add(LogKind.PARSED, src, "Q01: кольцо приняло время")
                 scope.launch { settingsRepo.setLastTimeSync(System.currentTimeMillis()) }
             }
-            is RingMessage.TaskDone ->
+            is RingMessage.TaskDone -> {
                 log.add(LogKind.PARSED, src, "Q20: задание выполнено, цель ${msg.goal ?: "?"}, taskId ${msg.taskId ?: "?"}, ${msg.start ?: "?"} → ${msg.end ?: "?"}")
+                if (msg.goal != null && msg.taskId == ZIKR_TASK_ID) _countEvents.tryEmit(RingCountEvent.TaskDone(msg.goal, msg.taskId))
+            }
             is RingMessage.TaskReply -> {
                 _latest.value = _latest.value.copy(taskReply = msg)
                 log.add(LogKind.PARSED, src, "Q19 (ответ на настройку задания): ${msg.raw.payload}")
