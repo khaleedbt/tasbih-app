@@ -28,14 +28,20 @@ class RingCountReconciler(initial: Long? = null) {
         rebaseExpected = true
     }
 
-    fun onCount(value: Long): Change {
+    /**
+     * [base] — общий счётчик кольца без счётчика задания. После смены задания счётчик задания
+     * начинается с 0, поэтому нажатий после смены — value - base (а не 0: первое нажатие не теряем).
+     */
+    fun onCount(value: Long, base: Long = value): Change {
         val prev = last
         last = value
         val rebase = rebaseExpected && value != prev
         if (value != prev) rebaseExpected = false
         return when {
             prev == null -> Change.Baseline(value)
-            rebase && value < prev -> Change.Baseline(value)
+            rebase && value < prev ->
+                (value - base).takeIf { it > 0 }?.let { Change.Delta(it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
+                    ?: Change.Baseline(value)
             value == prev -> Change.None
             value > prev -> Change.Delta((value - prev).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
             else -> Change.Reset(prev, value.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())

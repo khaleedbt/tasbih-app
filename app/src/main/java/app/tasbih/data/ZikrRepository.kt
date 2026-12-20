@@ -55,6 +55,8 @@ data class Session(
     val ringLastCount: Long?,
     val items: List<SessionItem>,
     val kind: SessionKind = SessionKind.ZIKR,
+    val ringTaskIndex: Int? = null,
+    val ringTaskGoal: Int? = null,
 ) {
     val current get() = items.getOrNull(currentIndex)
     val next get() = items.getOrNull(currentIndex + 1)
@@ -241,10 +243,12 @@ private fun SessionEntity.toModel(items: List<SessionItemEntity>) = Session(
         SessionItem(it.position, it.zikrId, it.title, it.text, it.transliteration, it.target, it.counted, it.completedAt, it.surah, it.ayah)
     },
     kind,
+    ringTaskIndex,
+    ringTaskGoal,
 )
 
 private fun Session.toEntity() =
-    SessionEntity(id, sequenceId, title, status, currentIndex, startedAt, updatedAt, finishedAt, ringLastCount, kind)
+    SessionEntity(id, sequenceId, title, status, currentIndex, startedAt, updatedAt, finishedAt, ringLastCount, kind, ringTaskIndex, ringTaskGoal)
 
 private fun SessionItem.toEntity(sessionId: String) =
     SessionItemEntity(sessionId, position, zikrId, title, text, transliteration, target, counted, completedAt, surah, ayah)

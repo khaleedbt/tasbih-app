@@ -64,6 +64,9 @@ data class SessionEntity(
     val ringLastCount: Long?,
     /** Для заучивания [sequenceId] — id записи заучивания. */
     @androidx.room.ColumnInfo(defaultValue = "ZIKR") val kind: SessionKind = SessionKind.ZIKR,
+    /** Задание на кольце (P19): для какого пункта и с какой целью. Чтобы после перезапуска не обнулять его. */
+    val ringTaskIndex: Int? = null,
+    val ringTaskGoal: Int? = null,
 )
 
 /** Пункт занятия — снимок зикра на момент старта, чтобы история не менялась при правке зикра. */

@@ -25,11 +25,12 @@ object RingTally {
     fun apply(
         last: RingDayEntity?, today: RingDayEntity?, day: String, value: Long, offline: Boolean, now: Long,
         rebase: Boolean = false,
+        base: Long = value,
     ): RingDayEntity? {
         val prev = last?.lastValue
         val delta = when {
             prev == null -> 0L
-            rebase && value < prev -> 0L // смена задания на кольце, а не нажатия
+            rebase && value < prev -> (value - base).coerceAtLeast(0) // смена задания: считаем только новые нажатия
             value >= prev -> value - prev
             else -> value
         }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -62,7 +63,7 @@ class RingTapLog(
         scope.launch {
             events.collect { e ->
                 when (e) {
-                    is RingCountEvent.Count -> record(e.value, offline = e.fromSnapshot)
+                    is RingCountEvent.Count -> record(e.value, e.base, offline = e.fromSnapshot)
                     RingCountEvent.Rebase -> mutex.withLock { rebaseExpected = true }
                     else -> Unit
                 }
@@ -70,14 +71,14 @@ class RingTapLog(
         }
     }
 
-    private suspend fun record(value: Long, offline: Boolean) = mutex.withLock {
+    private suspend fun record(value: Long, base: Long, offline: Boolean) = mutex.withLock {
         val now = System.currentTimeMillis()
         val day = RingTally.dayOf(now)
         val last = dao.latest()
         val today = if (last?.day == day) last else dao.get(day)
         val rebase = rebaseExpected
         if (last == null || value != last.lastValue) rebaseExpected = false
-        RingTally.apply(last, today, day, value, offline, now, rebase)?.let { dao.upsert(it) }
+        RingTally.apply(last, today, day, value, offline, now, rebase, base)?.let { dao.upsert(it) }
     }
 
     companion object {

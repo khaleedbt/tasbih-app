@@ -74,8 +74,10 @@ class SessionController(
         scope.launch { ring.countEvents.collect(::onRing) }
         // Задание на кольце = остаток текущего зикра: кольцо само вибрирует, когда цель набрана.
         scope.launch {
-            combine(current, ring.link.map { it.phase == LinkPhase.READY }.distinctUntilChanged()) { s, ready -> s to ready }
-                .collect { (s, ready) -> syncRingTask(s, ready) }
+            // Решаем только после Q12: он говорит, идёт ли на кольце задание.
+            combine(current, ring.link.map { it.phase == LinkPhase.READY }.distinctUntilChanged(), ring.taskOnConnect) { s, ready, task ->
+                Triple(s, ready && task != null, task)
+            }.collect { (s, ready, task) -> syncRingTask(s, ready, task ?: 0) }
         }
     }
 
@@ -84,14 +86,23 @@ class SessionController(
     /** Что сейчас поставлено на кольцо: занятие|пункт и цель. */
     private var ringTask: Pair<String, Int>? = null
 
-    private suspend fun syncRingTask(emitted: Session?, ready: Boolean) {
+    private suspend fun syncRingTask(emitted: Session?, ready: Boolean, taskOnRing: Long) {
         if (!ready) {
-            ringTask = null // после переподключения поставим заново, с остатком
+            ringTask = null // после переподключения решим заново
             return
         }
         var s = emitted
         val itemKey = s?.takeIf { it.status == SessionStatus.ACTIVE }?.current?.let { "${s!!.id}|${s!!.currentIndex}" }
         if (itemKey == ringTask?.first) return
+        // Переподключение (или перезапуск приложения): наше задание для этого же пункта на кольце
+        // ещё идёт — оставляем его, иначе новое P19 обнулит счёт задания на кольце.
+        if (ringTask == null && s != null && itemKey != null && taskOnRing > 0 &&
+            s.ringTaskIndex == s.currentIndex && s.ringTaskGoal != null
+        ) {
+            ringTask = itemKey to s.ringTaskGoal!!
+            log.info(LogSource.APP, "Задание на кольце продолжается (цель ${s.ringTaskGoal}, набрано на кольце $taskOnRing)")
+            return
+        }
         if (ringTask != null) {
             // Цель только что набрана: дать кольцу довибрировать, потом менять задание.
             kotlinx.coroutines.delay(1_500)
@@ -108,6 +119,11 @@ class SessionController(
             reconciler.expectRebase() // и ещё раз через RingCountEvent.Rebase — на случай чужого вызова
             if (ring.setZikrTask(goal, previousGoal = prev?.second)) {
                 ringTask = if (key != null && goal != null) key to goal else null
+                // Запомнить в занятии — пригодится после перезапуска.
+                _current.value?.let { cur ->
+                    val idx = if (goal != null && key == "${cur.id}|${cur.currentIndex}") cur.currentIndex else null
+                    if (cur.ringTaskIndex != idx || cur.ringTaskGoal != goal) save(cur.copy(ringTaskIndex = idx, ringTaskGoal = goal.takeIf { idx != null }))
+                }
             }
         }
     }
@@ -121,7 +137,7 @@ class SessionController(
         }
         if (e !is RingCountEvent.Count) return
         mutex.withLock {
-            val change = reconciler.onCount(e.value)
+            val change = reconciler.onCount(e.value, e.base)
             val s = _current.value ?: return@withLock
             if (s.status != SessionStatus.ACTIVE) {
                 // На паузе повторения не считаются, но точку отсчёта двигаем, чтобы не было скачка.
@@ -179,7 +195,8 @@ class SessionController(
         scope.launch {
             mutex.withLock {
                 val s = _current.value ?: return@withLock
-                if (s.status == SessionStatus.ACTIVE) apply(s, 1, ringValue = s.ringLastCount)
+                // Счёт с экрана — задание на кольце (если было) уже не совпадает с остатком.
+                if (s.status == SessionStatus.ACTIVE) apply(s.copy(ringTaskIndex = null, ringTaskGoal = null), 1, ringValue = s.ringLastCount)
             }
         }
         return true
