@@ -52,8 +52,13 @@ data class LatestMessages(
 
 /** Показания счётчика для занятий (см. session/SessionController). */
 sealed interface RingCountEvent {
-    /** Абсолютное значение счётчика: из Q07 или из Q12 ([fromSnapshot]). */
+    /**
+     * Нажатия на кольце: общий счётчик + счётчик задания. Пока идёт задание (P19), кольцо копит
+     * нажатия в счётчике задания, а общий стоит, поэтому считаем по сумме. Из Q07 или Q12 ([fromSnapshot]).
+     */
     data class Count(val value: Long, val tick: String?, val fromSnapshot: Boolean) : RingCountEvent
+    /** Задание на кольце сменилось: сумма может упасть — следующее уменьшение не сброс, а новая точка отсчёта. */
+    data object Rebase : RingCountEvent
     data object LinkReady : RingCountEvent
     data object LinkLost : RingCountEvent
 }
@@ -288,6 +293,7 @@ class RingController(
             else -> return false
         }
         log.info(source, if (goal != null) "Задание на кольце: цель $goal" else "Снимаю задание на кольце")
+        _countEvents.tryEmit(RingCountEvent.Rebase)
         sendRaw(text)
         return true
     }
@@ -449,7 +455,7 @@ class RingController(
                 log.add(LogKind.PARSED, src, "Q12: непереданных записей ${msg.unsentRecords ?: "?"}, текущий счёт ${msg.count ?: "?"}, счёт задания ${msg.taskCount ?: "?"}")
                 // Q12 даёт исходное значение до первого нажатия.
                 val count = msg.count
-                if (count != null) _countEvents.tryEmit(RingCountEvent.Count(count, null, fromSnapshot = true))
+                if (count != null) _countEvents.tryEmit(RingCountEvent.Count(count + (msg.taskCount ?: 0), null, fromSnapshot = true))
                 if (count != null && tracker.state.status == CounterTracker.Status.WAITING_BASELINE) {
                     val event = tracker.onReading(CounterReading(count, null))
                     _trackerState.value = tracker.state
@@ -502,7 +508,7 @@ class RingController(
                 (msg.dailyTotal?.let { ", за день $it" } ?: ""),
         )
         msg.count?.let { count ->
-            _countEvents.tryEmit(RingCountEvent.Count(count, msg.tick, fromSnapshot = false))
+            _countEvents.tryEmit(RingCountEvent.Count(count + (msg.taskCount ?: 0), msg.tick, fromSnapshot = false))
             val event = tracker.onReading(CounterReading(count, msg.channel))
             _trackerState.value = tracker.state
             log.add(LogKind.PARSED, src, "Подсчёт: ${describe(event)}")

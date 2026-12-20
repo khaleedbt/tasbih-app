@@ -105,7 +105,7 @@ class SessionController(
             val goal = item?.let { it.target - it.counted }?.takeIf { it > 0 }
             val prev = ringTask
             if (goal == null && prev == null) return@withLock
-            reconciler.expectRebase()
+            reconciler.expectRebase() // и ещё раз через RingCountEvent.Rebase — на случай чужого вызова
             if (ring.setZikrTask(goal, previousGoal = prev?.second)) {
                 ringTask = if (key != null && goal != null) key to goal else null
             }
@@ -115,6 +115,10 @@ class SessionController(
     // ------------------------------------------------------------------ кольцо
 
     private suspend fun onRing(e: RingCountEvent) {
+        if (e is RingCountEvent.Rebase) {
+            mutex.withLock { reconciler.expectRebase() }
+            return
+        }
         if (e !is RingCountEvent.Count) return
         mutex.withLock {
             val change = reconciler.onCount(e.value)

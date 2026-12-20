@@ -22,10 +22,14 @@ import java.time.ZoneId
  *   (что было набрано без связи до обнуления, без выгрузки истории P06 не узнать).
  */
 object RingTally {
-    fun apply(last: RingDayEntity?, today: RingDayEntity?, day: String, value: Long, offline: Boolean, now: Long): RingDayEntity? {
+    fun apply(
+        last: RingDayEntity?, today: RingDayEntity?, day: String, value: Long, offline: Boolean, now: Long,
+        rebase: Boolean = false,
+    ): RingDayEntity? {
         val prev = last?.lastValue
         val delta = when {
             prev == null -> 0L
+            rebase && value < prev -> 0L // смена задания на кольце, а не нажатия
             value >= prev -> value - prev
             else -> value
         }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -52,11 +56,16 @@ class RingTapLog(
     val days: Flow<List<RingDayEntity>> = dao.observeAll()
 
     private val mutex = Mutex()
+    private var rebaseExpected = false
 
     init {
         scope.launch {
             events.collect { e ->
-                if (e is RingCountEvent.Count) record(e.value, offline = e.fromSnapshot)
+                when (e) {
+                    is RingCountEvent.Count -> record(e.value, offline = e.fromSnapshot)
+                    RingCountEvent.Rebase -> mutex.withLock { rebaseExpected = true }
+                    else -> Unit
+                }
             }
         }
     }
@@ -66,7 +75,9 @@ class RingTapLog(
         val day = RingTally.dayOf(now)
         val last = dao.latest()
         val today = if (last?.day == day) last else dao.get(day)
-        RingTally.apply(last, today, day, value, offline, now)?.let { dao.upsert(it) }
+        val rebase = rebaseExpected
+        if (last == null || value != last.lastValue) rebaseExpected = false
+        RingTally.apply(last, today, day, value, offline, now, rebase)?.let { dao.upsert(it) }
     }
 
     companion object {
