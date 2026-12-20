@@ -82,6 +82,9 @@ data class SessionItemEntity(
     val target: Int,
     val counted: Int,
     val completedAt: Long?,
+    /** Заучивание: сура и аят (null — отрывок целиком или зикр). Для статистики по аятам. */
+    val surah: Int? = null,
+    val ayah: Int? = null,
 )
 
 /**

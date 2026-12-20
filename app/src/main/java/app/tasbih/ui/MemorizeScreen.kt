@@ -2,7 +2,10 @@
 
 package app.tasbih.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -38,6 +41,8 @@ import app.tasbih.TasbihApp
 import app.tasbih.memorize.DEFAULT_REPETITIONS
 import app.tasbih.memorize.MAX_REPETITIONS
 import app.tasbih.memorize.MemorizeItem
+import app.tasbih.memorize.Quran
+import app.tasbih.memorize.Surah
 import kotlinx.coroutines.launch
 
 /** Заучивание Корана: подпись, число повторений, обратный отсчёт на экране занятия. */
@@ -45,16 +50,31 @@ import kotlinx.coroutines.launch
 fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
     val items by app.memorize.items.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
-    var label by rememberSaveable { mutableStateOf("") }
+    var surahNo by rememberSaveable { mutableStateOf<Int?>(null) }
+    var fromText by rememberSaveable { mutableStateOf("") }
+    var toText by rememberSaveable { mutableStateOf("") }
+    var perAyah by rememberSaveable { mutableStateOf(true) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     var reps by rememberSaveable { mutableStateOf(DEFAULT_REPETITIONS.toString()) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val surah = surahNo?.let(Quran::surah)
+    val from = fromText.toIntOrNull()
+    val to = toText.toIntOrNull()
+    val rangeError = when {
+        surah == null -> null
+        from == null || to == null -> "Укажите аяты"
+        from !in 1..surah.ayahs || to !in 1..surah.ayahs -> "В суре ${surah.ayahs} ${plural(surah.ayahs, "аят", "аята", "аятов")}"
+        from > to -> "«С» больше, чем «по»"
+        else -> null
+    }
     val repsValue = reps.toIntOrNull()
     val repsOk = repsValue != null && repsValue in 1..MAX_REPETITIONS
-    val canStart = label.isNotBlank() && repsOk
+    val canStart = surah != null && rangeError == null && repsOk
+    val ayahCount = if (from != null && to != null && to >= from) to - from + 1 else 0
 
     fun start(item: MemorizeItem) {
-        app.sessions.startMemorize(item.id, item.label, item.repetitions)
+        app.sessions.startMemorize(item)
         nav.go(Route.Session)
     }
 
@@ -68,7 +88,32 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
                 OutlineCard {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Новое", style = MaterialTheme.typography.titleMedium)
-                        Field("Что заучиваете", label, { label = it.take(120) }, placeholder = "Аль-Мульк, аяты 1–5")
+                        SurahButton(surah) { picking = true }
+                        if (surah != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Field("С аята", fromText, { v -> fromText = v.filter(Char::isDigit).take(3) },
+                                        keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Field("По аят", toText, { v -> toText = v.filter(Char::isDigit).take(3) },
+                                        keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                }
+                            }
+                            rangeError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Danger) }
+                            if (ayahCount > 1) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Каждый аят отдельно", style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            if (perAyah) "аят $from ×$reps, затем аят ${from!! + 1} ×$reps…" else "весь отрывок ×$reps",
+                                            style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+                                        )
+                                    }
+                                    androidx.compose.material3.Switch(checked = perAyah, onCheckedChange = { perAyah = it })
+                                }
+                            }
+                        }
                         Text("Сколько повторений", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                         // Все варианты в один ряд: делят ширину поровну.
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -83,8 +128,9 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
                         )
                         PrimaryButton("Начать · $reps → 0", Modifier.fillMaxWidth(), enabled = canStart) {
                             scope.launch {
-                                val item = app.memorize.save(null, label, repsValue ?: DEFAULT_REPETITIONS)
-                                label = ""
+                                val item = app.memorize.save(
+                                    null, surah!!.number, from!!, to!!, repsValue ?: DEFAULT_REPETITIONS, perAyah && ayahCount > 1,
+                                )
                                 start(item)
                             }
                         }
@@ -100,7 +146,8 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
                         Column(Modifier.weight(1f)) {
                             Text(item.label, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "×${item.repetitions}" + if (item.completions > 0) " · пройдено ${item.completions} ${plural(item.completions, "раз", "раза", "раз")}" else "",
+                                listOfNotNull(item.reference, "×${item.repetitions}" + if (item.perAyah) " каждый аят" else "").joinToString(" · ") +
+                                    if (item.completions > 0) " · пройдено ${item.completions} ${plural(item.completions, "раз", "раза", "раз")}" else "",
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                             )
                         }
@@ -110,6 +157,15 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
                     }
                 }
             }
+        }
+    }
+
+    if (picking) {
+        SurahPicker(onDismiss = { picking = false }) { s ->
+            picking = false
+            surahNo = s.number
+            fromText = "1"
+            toText = (if (s.ayahs <= 10) s.ayahs else 5).toString()
         }
     }
 
@@ -126,5 +182,47 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Отмена") } },
         )
+    }
+}
+
+@Composable
+private fun SurahButton(surah: Surah?, onClick: () -> Unit) {
+    OutlineCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Сура", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                Text(
+                    surah?.let { "${it.number}. ${it.name}" } ?: "Выбрать",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (surah == null) Palette.Green else Palette.Ink,
+                )
+            }
+            surah?.let {
+                Text("${it.ayahs} ${plural(it.ayahs, "аят", "аята", "аятов")}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+            }
+        }
+    }
+}
+
+/** Список 114 сур с поиском по номеру или названию. */
+@Composable
+private fun SurahPicker(onDismiss: () -> Unit, onPick: (Surah) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val q = query.trim().lowercase().replace("-", "").replace(" ", "")
+    val list = if (q.isEmpty()) Quran.surahs else Quran.surahs.filter {
+        it.number.toString() == q || it.name.lowercase().replace("-", "").replace(" ", "").contains(q)
+    }
+    PickerSheet("Сура", onDismiss) { _ ->
+        Field("Номер или название", query, { query = it.take(30) })
+        list.forEach { s ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onPick(s) }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${s.number}", style = MaterialTheme.typography.titleMedium, color = Palette.Muted, modifier = Modifier.width(44.dp))
+                Text(s.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("${s.ayahs}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+            }
+        }
     }
 }

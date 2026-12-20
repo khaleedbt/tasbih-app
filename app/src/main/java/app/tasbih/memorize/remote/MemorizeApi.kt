@@ -26,11 +26,17 @@ data class MemorizeItemDto(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
+    val surah: Int? = null,
+    val ayahFrom: Int? = null,
+    val ayahTo: Int? = null,
+    val perAyah: Boolean = false,
 )
 
 data class PullResponse(val items: List<MemorizeItemDto>, val cursor: String?)
 
-fun MemorizeItemEntity.toDto() = MemorizeItemDto(id, label, repetitions, completions, lastDoneAt, createdAt, updatedAt, deletedAt)
+fun MemorizeItemEntity.toDto() = MemorizeItemDto(
+    id, label, repetitions, completions, lastDoneAt, createdAt, updatedAt, deletedAt, surah, ayahFrom, ayahTo, perAyah,
+)
 
 /** Слияние: побеждает более позднее изменение; при равенстве — сервер. */
 object MemorizeMerge {
@@ -39,6 +45,7 @@ object MemorizeMerge {
         return MemorizeItemEntity(
             remote.id, remote.label, remote.repetitions, remote.completions, remote.lastDoneAt,
             remote.createdAt, remote.updatedAt, remote.deletedAt, dirty = false,
+            surah = remote.surah, ayahFrom = remote.ayahFrom, ayahTo = remote.ayahTo, perAyah = remote.perAyah,
         )
     }
 }

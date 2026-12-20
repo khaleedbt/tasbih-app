@@ -11,7 +11,8 @@ import java.util.UUID
 interface MemorizeRepository {
     val items: Flow<List<MemorizeItem>>
     suspend fun item(id: String): MemorizeItem?
-    suspend fun save(id: String?, label: String, repetitions: Int): MemorizeItem
+    /** Сура [surah], аяты [from]–[to]; подпись собирается сама («Аль-Мульк 1–5»). */
+    suspend fun save(id: String?, surah: Int, from: Int, to: Int, repetitions: Int, perAyah: Boolean): MemorizeItem
     suspend fun delete(id: String)
     suspend fun markCompleted(id: String, at: Long = System.currentTimeMillis())
 }
@@ -25,12 +26,15 @@ class LocalMemorizeRepository(
 
     override suspend fun item(id: String): MemorizeItem? = dao.get(id)?.takeIf { it.deletedAt == null }?.toModel()
 
-    override suspend fun save(id: String?, label: String, repetitions: Int): MemorizeItem {
+    override suspend fun save(id: String?, surah: Int, from: Int, to: Int, repetitions: Int, perAyah: Boolean): MemorizeItem {
+        val s = requireNotNull(Quran.surah(surah)) { "нет суры $surah" }
+        val a = from.coerceIn(1, s.ayahs)
+        val b = to.coerceIn(a, s.ayahs)
         val now = clock()
         val existing = id?.let { dao.get(it) }
         val entity = MemorizeItemEntity(
             id = existing?.id ?: UUID.randomUUID().toString(),
-            label = label.trim(),
+            label = Quran.label(surah, a, b),
             repetitions = repetitions.coerceIn(1, MAX_REPETITIONS),
             completions = existing?.completions ?: 0,
             lastDoneAt = existing?.lastDoneAt,
@@ -38,6 +42,10 @@ class LocalMemorizeRepository(
             updatedAt = now,
             deletedAt = null,
             dirty = true,
+            surah = surah,
+            ayahFrom = a,
+            ayahTo = b,
+            perAyah = perAyah,
         )
         dao.upsert(entity)
         return entity.toModel()

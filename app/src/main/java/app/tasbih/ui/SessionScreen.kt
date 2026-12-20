@@ -63,6 +63,7 @@ import app.tasbih.data.SessionKind
 import app.tasbih.data.SessionStatus
 import app.tasbih.session.SessionEvent
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun SessionScreen(app: TasbihApp, nav: Navigator) {
@@ -72,6 +73,7 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
     val link by app.controller.link.collectAsStateWithLifecycle()
     val view = LocalView.current
     var notice by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // Уведомление «цель выполнена» нужно разрешение (Android 13+): спрашиваем при первом занятии.
     val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -123,7 +125,7 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
         s.status == SessionStatus.COMPLETED -> Summary(
             s,
             onAgain = if (s.kind == SessionKind.MEMORIZE && s.sequenceId != null) {
-                { app.sessions.startMemorize(s.sequenceId, s.title, s.totalTarget) }
+                { scope.launch { app.memorize.item(s.sequenceId)?.let(app.sessions::startMemorize) } }
             } else null,
         ) {
             app.sessions.dismissFinished()

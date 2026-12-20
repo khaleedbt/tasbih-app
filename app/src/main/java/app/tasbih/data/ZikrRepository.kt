@@ -37,6 +37,8 @@ data class SessionItem(
     val target: Int,
     val counted: Int,
     val completedAt: Long?,
+    val surah: Int? = null,
+    val ayah: Int? = null,
 ) {
     val label get() = zikrLabel(text, transliteration)
 }
@@ -163,10 +165,24 @@ class ZikrRepository(private val db: AppDatabase) {
             }
         }
 
-    /** Заучивание: один пункт — подпись и число повторений; [memorizeId] хранится в sequenceId. */
-    suspend fun startMemorizeSession(memorizeId: String, label: String, repetitions: Int, ringCount: Long?): Session =
+    /**
+     * Заучивание: [memorizeId] хранится в sequenceId. Пункты — каждый аят отдельно ([perAyah])
+     * или один пункт на весь отрывок; у пункта — сура и аят для статистики.
+     */
+    suspend fun startMemorizeSession(
+        memorizeId: String, label: String, repetitions: Int, ringCount: Long?,
+        surah: Int? = null, from: Int? = null, to: Int? = null, perAyah: Boolean = false,
+    ): Session =
         startSession(label, memorizeId, SessionKind.MEMORIZE, ringCount) { id ->
-            listOf(SessionItemEntity(id, 0, null, label, label, null, repetitions, 0, null))
+            val name = surah?.let { app.tasbih.memorize.Quran.surah(it)?.name }
+            if (surah != null && from != null && to != null && perAyah && name != null) {
+                (from..to).mapIndexed { i, a ->
+                    SessionItemEntity(id, i, null, "$name, аят $a", "$name, аят $a", "$surah:$a", repetitions, 0, null, surah, a)
+                }
+            } else {
+                val ref = if (surah != null && from != null && to != null) (if (from == to) "$surah:$from" else "$surah:$from–$to") else null
+                listOf(SessionItemEntity(id, 0, null, label, label, ref, repetitions, 0, null, surah, if (from == to) from else null))
+            }
         }
 
     private suspend fun startSession(
@@ -222,7 +238,7 @@ private fun ZikrEntity.toModel() = Zikr(id, title, text, transliteration, defaul
 private fun SessionEntity.toModel(items: List<SessionItemEntity>) = Session(
     id, sequenceId, title, status, currentIndex, startedAt, updatedAt, finishedAt, ringLastCount,
     items.sortedBy { it.position }.map {
-        SessionItem(it.position, it.zikrId, it.title, it.text, it.transliteration, it.target, it.counted, it.completedAt)
+        SessionItem(it.position, it.zikrId, it.title, it.text, it.transliteration, it.target, it.counted, it.completedAt, it.surah, it.ayah)
     },
     kind,
 )
@@ -231,4 +247,4 @@ private fun Session.toEntity() =
     SessionEntity(id, sequenceId, title, status, currentIndex, startedAt, updatedAt, finishedAt, ringLastCount, kind)
 
 private fun SessionItem.toEntity(sessionId: String) =
-    SessionItemEntity(sessionId, position, zikrId, title, text, transliteration, target, counted, completedAt)
+    SessionItemEntity(sessionId, position, zikrId, title, text, transliteration, target, counted, completedAt, surah, ayah)

@@ -149,12 +149,15 @@ class SessionController(
 
     fun startSingle(zikr: Zikr) = start(zikr.label, null, listOf(SequenceStep(zikr, null)))
 
-    /** Заучивание: обратный отсчёт [repetitions] повторений. */
-    fun startMemorize(memorizeId: String, label: String, repetitions: Int) {
+    /** Заучивание: обратный отсчёт повторений — для отрывка целиком или для каждого аята. */
+    fun startMemorize(item: app.tasbih.memorize.MemorizeItem) {
         scope.launch {
             mutex.withLock {
-                _current.value = repo.startMemorizeSession(memorizeId, label, repetitions, reconciler.last)
-                log.info(LogSource.APP, "Начато заучивание «$label»: $repetitions повторений")
+                _current.value = repo.startMemorizeSession(
+                    item.id, item.label, item.repetitions, reconciler.last,
+                    item.surah, item.ayahFrom, item.ayahTo, item.perAyah,
+                )
+                log.info(LogSource.APP, "Начато заучивание «${item.label}»: ${item.repetitions} повторений" + if (item.perAyah) " каждого аята" else "")
             }
         }
     }
