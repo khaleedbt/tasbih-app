@@ -20,6 +20,13 @@ class CloudApi(private val baseUrl: String, private val token: String? = null) {
     suspend fun login(username: String, password: String): JSONObject =
         call("POST", "/auth/login", JSONObject().put("username", username).put("password", password)) as JSONObject
 
+    /** Вход без регистрации → токен и секрет для повторного входа. */
+    suspend fun guest(): JSONObject = call("POST", "/auth/guest", null) as JSONObject
+
+    /** Гостевому аккаунту — имя и пароль. */
+    suspend fun claim(username: String, password: String): JSONObject =
+        call("POST", "/auth/claim", JSONObject().put("username", username).put("password", password)) as JSONObject
+
     suspend fun sync(body: JSONObject): JSONObject = call("POST", "/sync", body) as JSONObject
 
     suspend fun putRingSettings(settings: JSONObject, updatedAt: Long): JSONObject =

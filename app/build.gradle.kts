@@ -36,9 +36,12 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            // Сервер на компьютере, проброшенный на телефон: adb reverse tcp:8010 tcp:8010.
+            buildConfigField("String", "DEFAULT_SERVER", "\"http://127.0.0.1:8010\"")
         }
         release {
             isMinifyEnabled = false
+            buildConfigField("String", "DEFAULT_SERVER", "\"https://tasbih.batipy.dev\"")
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -50,6 +53,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {

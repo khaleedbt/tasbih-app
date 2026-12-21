@@ -40,6 +40,8 @@ data class CloudAccount(
     val cursor: Long? = null,
     val lastSyncAt: Long? = null,
     val lastError: String? = null,
+    /** Вход без регистрации: имя и секрет придумал сервер, секрет хранится только здесь. */
+    val guest: Boolean = false,
 ) {
     val loggedIn get() = token != null
 }
@@ -67,6 +69,7 @@ class CloudSync(
         val lastSyncAt = longPreferencesKey("last_sync_at")
         val lastError = stringPreferencesKey("last_error")
         val ringHash = stringPreferencesKey("ring_settings_hash")
+        val guestSecret = stringPreferencesKey("guest_secret")
     }
 
     private val store = context.applicationContext.cloudStore
@@ -74,7 +77,10 @@ class CloudSync(
     private val mutex = Mutex()
 
     val account: StateFlow<CloudAccount> = store.data.map { p ->
-        CloudAccount(p[Keys.server].orEmpty(), p[Keys.username], p[Keys.token], p[Keys.cursor], p[Keys.lastSyncAt], p[Keys.lastError])
+        CloudAccount(
+            p[Keys.server].orEmpty(), p[Keys.username], p[Keys.token], p[Keys.cursor], p[Keys.lastSyncAt], p[Keys.lastError],
+            guest = p[Keys.guestSecret] != null,
+        )
     }.stateIn(scope, SharingStarted.Eagerly, CloudAccount())
 
     private val _syncing = MutableStateFlow(false)
@@ -106,10 +112,38 @@ class CloudSync(
         val url = server.trim().trimEnd('/')
         val api = CloudApi(url)
         val r = if (register) api.register(username.trim(), password) else api.login(username.trim(), password)
+        signedIn(url, r, guestSecret = null)
+        log.info(LogSource.APP, "Аккаунт: ${if (register) "регистрация" else "вход"} ${r.getJSONObject("user").getString("username")}")
+    }
+
+    /** Вход без регистрации: сервер заводит аккаунт, телефон запоминает его секрет. */
+    suspend fun loginGuest(server: String) {
+        val url = server.trim().trimEnd('/')
+        val r = CloudApi(url).guest()
+        signedIn(url, r, guestSecret = r.getString("secret"))
+        log.info(LogSource.APP, "Аккаунт: вход без регистрации")
+    }
+
+    /** Задать гостевому аккаунту имя и пароль: данные остаются, секрет больше не нужен. */
+    suspend fun claim(username: String, password: String) {
+        val acc = current()
+        val token = acc.token ?: throw CloudException(401, "Войдите в аккаунт")
+        val r = CloudApi(acc.server, token).claim(username.trim(), password)
+        store.edit {
+            it[Keys.token] = r.getString("accessToken")
+            it[Keys.username] = r.getJSONObject("user").getString("username")
+            it.remove(Keys.guestSecret)
+            it.remove(Keys.lastError)
+        }
+        log.info(LogSource.APP, "Аккаунт: заданы имя и пароль")
+    }
+
+    private suspend fun signedIn(url: String, r: JSONObject, guestSecret: String?) {
         store.edit {
             it[Keys.server] = url
             it[Keys.token] = r.getString("accessToken")
             it[Keys.username] = r.getJSONObject("user").getString("username")
+            if (guestSecret != null) it[Keys.guestSecret] = guestSecret else it.remove(Keys.guestSecret)
             it.remove(Keys.cursor)
             it.remove(Keys.lastError)
             it.remove(Keys.ringHash)
@@ -119,14 +153,14 @@ class CloudSync(
             dao.enqueueZikrs(now); dao.enqueueSequences(now); dao.enqueueSessions(now); dao.enqueueRingDays(now)
             dao.markAllMemorizeDirty()
         }
-        log.info(LogSource.APP, "Аккаунт: ${if (register) "регистрация" else "вход"} ${r.getJSONObject("user").getString("username")}")
         scope.launch { syncNow("вход") }
     }
 
-    /** Выход: данные на телефоне остаются. */
+    /** Выход: данные на телефоне остаются. Гостевой аккаунт после выхода не вернуть — секрет забывается. */
     suspend fun logout() {
         store.edit {
             it.remove(Keys.token); it.remove(Keys.username); it.remove(Keys.cursor); it.remove(Keys.lastError)
+            it.remove(Keys.guestSecret)
         }
         log.info(LogSource.APP, "Аккаунт: выход")
     }
@@ -165,54 +199,20 @@ class CloudSync(
         val token = acc.token ?: return@withLock true
         _syncing.value = true
         try {
-            val api = CloudApi(acc.server, token)
-            var cursor = acc.cursor
-            var sent = 0
-            var received = 0
-            if (cursor == null) {
-                // Первая синхронизация: сначала забрать то, что уже есть в аккаунте, и объединить одинаковое,
-                // чтобы стартовые зикры с двух телефонов не задвоились.
-                val (c, n) = pullAll(api, null, merge = true)
-                cursor = c; received += n
+            try {
+                runSync(acc, token, reason)
+            } catch (e: CloudException) {
+                // Токен истёк: гостевой аккаунт входит заново своим секретом.
+                val fresh = if (e.code == 401) reloginGuest(acc) else null
+                if (fresh == null) throw e
+                runSync(acc.copy(token = fresh), fresh, reason)
             }
-            var memo = db.memorize().dirty()
-            while (true) {
-                val batch = dao.pending(BATCH)
-                if (batch.isEmpty() && memo.isEmpty()) break
-                val (body, count) = buildPush(batch, memo, cursor)
-                val resp = api.sync(body)
-                val sentMemo = memo
-                received += db.withTransaction {
-                    batch.forEach { dao.sent(it.tbl, it.id, it.changedAt) }
-                    clearMemorizeDirty(sentMemo)
-                    apply(resp, merge = false)
-                }
-                sent += count
-                memo = emptyList()
-                cursor = resp.getLong("cursor")
-                if (resp.optBoolean("hasMore")) {
-                    val (c, n) = pullAll(api, cursor, merge = false)
-                    cursor = c; received += n
-                }
-                if (batch.size < BATCH) break
-            }
-            if (sent == 0 && acc.cursor != null) {
-                val (c, n) = pullAll(api, cursor, merge = false)
-                cursor = c; received += n
-            }
-            pushRingSettings(api)
-            store.edit {
-                it[Keys.cursor] = cursor!!
-                it[Keys.lastSyncAt] = System.currentTimeMillis()
-                it.remove(Keys.lastError)
-            }
-            if (sent + received > 0) log.info(LogSource.APP, "Синхронизация ($reason): отправлено $sent, получено $received")
             true
         } catch (e: CloudException) {
             val text = if (e.code == 401) "Войдите снова" else e.message ?: "Ошибка"
             store.edit {
                 it[Keys.lastError] = text
-                if (e.code == 401) { it.remove(Keys.token); it.remove(Keys.cursor) }
+                if (e.code == 401) { it.remove(Keys.token); it.remove(Keys.cursor); it.remove(Keys.guestSecret) }
             }
             log.warn(LogSource.APP, "Синхронизация ($reason) не удалась: $text")
             false
@@ -223,6 +223,60 @@ class CloudSync(
         } finally {
             _syncing.value = false
         }
+    }
+
+    private suspend fun runSync(acc: CloudAccount, token: String, reason: String) {
+        val api = CloudApi(acc.server, token)
+        var cursor = acc.cursor
+        var sent = 0
+        var received = 0
+        if (cursor == null) {
+            // Первая синхронизация: сначала забрать то, что уже есть в аккаунте, и объединить одинаковое,
+            // чтобы стартовые зикры с двух телефонов не задвоились.
+            val (c, n) = pullAll(api, null, merge = true)
+            cursor = c; received += n
+        }
+        var memo = db.memorize().dirty()
+        while (true) {
+            val batch = dao.pending(BATCH)
+            if (batch.isEmpty() && memo.isEmpty()) break
+            val (body, count) = buildPush(batch, memo, cursor)
+            val resp = api.sync(body)
+            val sentMemo = memo
+            received += db.withTransaction {
+                batch.forEach { dao.sent(it.tbl, it.id, it.changedAt) }
+                clearMemorizeDirty(sentMemo)
+                apply(resp, merge = false)
+            }
+            sent += count
+            memo = emptyList()
+            cursor = resp.getLong("cursor")
+            if (resp.optBoolean("hasMore")) {
+                val (c, n) = pullAll(api, cursor, merge = false)
+                cursor = c; received += n
+            }
+            if (batch.size < BATCH) break
+        }
+        if (sent == 0 && acc.cursor != null) {
+            val (c, n) = pullAll(api, cursor, merge = false)
+            cursor = c; received += n
+        }
+        pushRingSettings(api)
+        store.edit {
+            it[Keys.cursor] = cursor!!
+            it[Keys.lastSyncAt] = System.currentTimeMillis()
+            it.remove(Keys.lastError)
+        }
+        if (sent + received > 0) log.info(LogSource.APP, "Синхронизация ($reason): отправлено $sent, получено $received")
+    }
+
+    private suspend fun reloginGuest(acc: CloudAccount): String? {
+        val secret = store.data.first()[Keys.guestSecret] ?: return null
+        val name = acc.username ?: return null
+        val token = CloudApi(acc.server).login(name, secret).getString("accessToken")
+        store.edit { it[Keys.token] = token }
+        log.info(LogSource.APP, "Аккаунт: токен обновлён по секрету")
+        return token
     }
 
     private suspend fun pullAll(api: CloudApi, since: Long?, merge: Boolean): Pair<Long, Int> {
