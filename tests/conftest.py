@@ -34,3 +34,12 @@ async def register(client: AsyncClient, username: str = "ali", password: str = "
 @pytest.fixture
 def small_pages(monkeypatch):
     monkeypatch.setattr(settings, "sync_page_size", 2)
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limit():
+    from app.ratelimit import share_lookup
+
+    share_lookup.hits.clear()
+    yield
+    share_lookup.hits.clear()

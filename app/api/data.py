@@ -2,9 +2,10 @@ from datetime import date, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 
+from app.ratelimit import share_lookup
 from app.models import RingSettings, Share, User, now_ms
 from app.schemas import (
     DuaDto,
@@ -125,12 +126,14 @@ async def my_shares(user: CurrentUser, db: Db) -> list[ShareOut]:
     return [shares.share_out(s) for s in rows]
 
 
-@router.get("/shares/{token}", tags=["Поделиться"], summary="Открыть ссылку (без входа)")
+@router.get(
+    "/shares/{token}", tags=["Поделиться"], summary="Открыть по коду (без входа)", dependencies=[Depends(share_lookup)]
+)
 async def open_share(token: str, db: Db) -> SharedOut:
     try:
         share = await shares.get_live(db, token)
     except shares.NotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ссылка не найдена или отозвана") from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Код не найден") from None
     author = await db.get(User, share.user_id)
     return SharedOut(
         kind=share.kind,
@@ -141,12 +144,14 @@ async def open_share(token: str, db: Db) -> SharedOut:
     )
 
 
-@router.post("/shares/{token}/import", tags=["Поделиться"], summary="Добавить себе")
+@router.post(
+    "/shares/{token}/import", tags=["Поделиться"], summary="Добавить себе по коду", dependencies=[Depends(share_lookup)]
+)
 async def import_share(token: str, user: CurrentUser, db: Db) -> ImportOut:
     try:
         return await shares.import_share(db, user, token)
     except shares.NotFound:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ссылка не найдена или отозвана") from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Код не найден") from None
 
 
 @router.delete("/shares/{token}", status_code=status.HTTP_204_NO_CONTENT, tags=["Поделиться"], summary="Отозвать")

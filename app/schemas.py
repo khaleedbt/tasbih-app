@@ -261,7 +261,8 @@ class RingSettingsOut(RingSettingsIn):
 
 # ---------- Поделиться ----------
 
-ShareKind = Literal["dua", "sequence"]
+# zikr — отдельный зикр, sequence — поминание (группа зикров), dua — дуа.
+ShareKind = Literal["dua", "sequence", "zikr"]
 
 
 class ShareCreate(ApiModel):
@@ -270,6 +271,8 @@ class ShareCreate(ApiModel):
 
 
 class ShareOut(ApiModel):
+    # Код из 7 знаков: его диктуют или копируют получателю.
+    code: str
     token: str
     kind: ShareKind
     item_id: str
@@ -314,11 +317,12 @@ class SharedOut(ApiModel):
     created_at: int
     dua: SharedDua | None = None
     sequence: SharedSequence | None = None
+    zikr: SharedZikr | None = None
 
 
 class ImportOut(ApiModel):
     kind: ShareKind
-    # Новый id дуа или поминания в аккаунте получателя.
+    # id дуа, поминания или зикра в аккаунте получателя.
     item_id: str
     # Для поминания — id зикров в аккаунте получателя (созданных или найденных такими же).
     zikr_ids: list[str] = Field(default_factory=list)

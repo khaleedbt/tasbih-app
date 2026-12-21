@@ -86,3 +86,54 @@ async def test_cannot_share_others_or_deleted(client):
     assert (await client.post("/shares", headers=b, json={"kind": "dua", "itemId": "d1"})).status_code == 404
     await sync(client, a, duas=[{**DUA, "updatedAt": 2, "deletedAt": 2}])
     assert (await client.post("/shares", headers=a, json={"kind": "dua", "itemId": "d1"})).status_code == 404
+
+
+async def test_share_zikr_by_code(client):
+    import re
+
+    from app.ratelimit import share_lookup
+
+    share_lookup.hits.clear()
+    a = await register(client, "ali")
+    b = await register(client, "bilal")
+    await sync(client, a, zikrs=[zikr("z1", 1, "Субханаллах")])
+
+    r = (await client.post("/shares", headers=a, json={"kind": "zikr", "itemId": "z1"})).json()
+    code = r["code"]
+    assert re.fullmatch(r"[A-HJKMNP-Z2-9]{7}", code)
+    # Повторно — тот же код.
+    assert (await client.post("/shares", headers=a, json={"kind": "zikr", "itemId": "z1"})).json()["code"] == code
+
+    # Код вводят строчными и с дефисом.
+    typed = code[:3].lower() + "-" + code[3:].lower()
+    public = (await client.get(f"/shares/{typed}")).json()
+    assert public["kind"] == "zikr" and public["zikr"]["title"] == "Субханаллах"
+
+    imp = (await client.post(f"/shares/{typed}/import", headers=b)).json()
+    assert imp["kind"] == "zikr"
+    again = (await client.post(f"/shares/{code}/import", headers=b)).json()
+    # Такой зикр уже есть — второй раз не добавляется.
+    assert again["itemId"] == imp["itemId"]
+    assert len((await client.get("/zikrs", headers=b)).json()) == 1
+
+
+async def test_share_code_updates_content(client):
+    from app.ratelimit import share_lookup
+
+    share_lookup.hits.clear()
+    a = await register(client, "ali")
+    seq = {"id": "s1", "createdAt": 1, "updatedAt": 1, "name": "Утро", "items": [{"zikrId": "z1"}]}
+    await sync(client, a, zikrs=[zikr("z1", 1)], sequences=[seq])
+    code = (await client.post("/shares", headers=a, json={"kind": "sequence", "itemId": "s1"})).json()["code"]
+    await sync(client, a, sequences=[{**seq, "updatedAt": 2, "name": "Утро и вечер"}])
+    assert (await client.post("/shares", headers=a, json={"kind": "sequence", "itemId": "s1"})).json()["code"] == code
+    assert (await client.get(f"/shares/{code}")).json()["sequence"]["name"] == "Утро и вечер"
+
+
+async def test_code_guessing_is_limited(client):
+    from app.ratelimit import share_lookup
+
+    share_lookup.hits.clear()
+    codes = [(await client.get("/shares/AAAAAAA")).status_code for _ in range(35)]
+    assert codes[:30] == [404] * 30 and set(codes[30:]) == {429}
+    share_lookup.hits.clear()
