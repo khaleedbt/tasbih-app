@@ -4,7 +4,7 @@
 set -euo pipefail
 
 DOMAIN=tasbih.batipy.dev
-PORT=8011
+PORT=8121
 APP=/opt/tasbih-api
 DATA=/var/lib/tasbih-api
 BACKUPS=/var/backups/tasbih-api
