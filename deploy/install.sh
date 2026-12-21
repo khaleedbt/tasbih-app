@@ -55,8 +55,8 @@ cp "$APP/deploy/tasbih-api.service" "$APP/deploy/tasbih-api-backup.service" "$AP
 systemctl daemon-reload
 systemctl enable --quiet --now tasbih-api tasbih-api-backup.timer
 systemctl restart tasbih-api
-sleep 2
-curl -fsS "http://127.0.0.1:$PORT/health" && echo
+for i in $(seq 15); do curl -fsS "http://127.0.0.1:$PORT/health" 2>/dev/null && echo && break; sleep 1; done
+curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null || { journalctl -u tasbih-api -n 30 --no-pager; exit 1; }
 
 echo "== nginx"
 if [ ! -e /etc/nginx/sites-available/$DOMAIN ]; then
