@@ -74,7 +74,7 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
                     OutlineCard(onClick = { app.sessions.startMemorize(item); nav.go(Route.Session) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.label, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(item.displayLabel(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     listOfNotNull(item.reference, "×${item.repetitions}" + if (item.perAyah) stringResource(R.string.mem_each_ayah_suffix) else "").joinToString(" · ") +
                                         if (item.completions > 0) stringResource(R.string.mem_done_times, pluralStringResource(R.plurals.n_times, item.completions, item.completions)) else "",
@@ -97,7 +97,7 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(stringResource(R.string.delete_q)) },
-            text = { Text(stringResource(R.string.mem_delete_hint, item?.label.orEmpty())) },
+            text = { Text(stringResource(R.string.mem_delete_hint, item?.displayLabel().orEmpty())) },
             confirmButton = {
                 TextButton(onClick = { deleting = null; scope.launch { app.memorize.delete(id) } }) {
                     Text(stringResource(R.string.delete), color = Palette.Danger)
@@ -211,7 +211,7 @@ private fun SurahButton(surah: Surah?, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.surah), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 Text(
-                    surah?.let { "${it.number}. ${it.name}" } ?: stringResource(R.string.choose),
+                    surah?.let { "${it.number}. ${surahName(it.number, it.name)}" } ?: stringResource(R.string.choose),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (surah == null) Palette.Green else Palette.Ink,
                 )
@@ -223,13 +223,17 @@ private fun SurahButton(surah: Surah?, onClick: () -> Unit) {
     }
 }
 
-/** Список 114 сур с поиском по номеру или названию. */
+/** Для поиска: без регистра, дефисов, пробелов, апострофов и арабских огласовок; «ال» в начале не обязательно. */
+private fun searchKey(s: String): String =
+    s.lowercase().replace(Regex("[\\s\\-'ʼ‘’`\\u064B-\\u0652\\u0670]"), "").removePrefix("ال")
+
+/** Список 114 сур с поиском по номеру или названию на любом из языков. */
 @Composable
 private fun SurahPicker(onDismiss: () -> Unit, onPick: (Surah) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val q = query.trim().lowercase().replace("-", "").replace(" ", "")
-    val list = if (q.isEmpty()) Quran.surahs else Quran.surahs.filter {
-        it.number.toString() == q || it.name.lowercase().replace("-", "").replace(" ", "").contains(q)
+    val q = searchKey(query)
+    val list = if (q.isEmpty()) Quran.surahs else Quran.surahs.filter { s ->
+        s.number.toString() == q || Quran.names(s.number).any { searchKey(it).contains(q) }
     }
     PickerSheet(stringResource(R.string.surah), onDismiss) { _ ->
         Field(stringResource(R.string.surah_search), query, { query = it.take(30) })
@@ -239,7 +243,7 @@ private fun SurahPicker(onDismiss: () -> Unit, onPick: (Surah) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${s.number}", style = MaterialTheme.typography.titleMedium, color = Palette.Muted, modifier = Modifier.width(44.dp))
-                Text(s.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(surahName(s.number, s.name), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text("${s.ayahs}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
             }
         }

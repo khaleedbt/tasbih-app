@@ -200,7 +200,7 @@ private fun Counter(
     val tapEnabled = !paused && !ringCounting
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(s.title, onBack) {
+        ScreenHeader(s.displayTitle(), onBack) {
             IconButton(onClick = onReset) { Icon(Icons.Rounded.Refresh, stringResource(R.string.sess_restart_zikr), tint = Palette.Muted) }
         }
         if (s.items.size > 1) {
@@ -236,7 +236,7 @@ private fun Counter(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    item.text,
+                    item.displayText(),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 24.sp, lineHeight = 38.sp, fontWeight = FontWeight.Normal,
                         textDirection = TextDirection.Content,
@@ -245,7 +245,7 @@ private fun Counter(
                     maxLines = 5,
                     overflow = TextOverflow.Ellipsis,
                 )
-                item.transliteration?.let {
+                item.subtitle()?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                 }
             }
@@ -284,7 +284,7 @@ private fun Counter(
                 )
             }
             s.next?.let {
-                Text(stringResource(R.string.sess_next, it.label, it.target), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
+                Text(stringResource(R.string.sess_next, it.displayLabel(), it.target), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
             }
         }
 
@@ -325,11 +325,11 @@ private fun Summary(s: Session, onAgain: (() -> Unit)? = null, onDone: () -> Uni
             Spacer(Modifier.height(24.dp))
             IconTile(Icons.Rounded.CheckCircle, Palette.GreenSoft, Palette.Green, size = 76.dp)
             Text(stringResource(R.string.done), style = MaterialTheme.typography.headlineLarge)
-            Text(stringResource(R.string.sess_done_summary, s.title, pluralStringResource(R.plurals.n_repetitions, s.totalCounted, s.totalCounted)), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+            Text(stringResource(R.string.sess_done_summary, s.displayTitle(), pluralStringResource(R.plurals.n_repetitions, s.totalCounted, s.totalCounted)), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
             s.items.forEach { item ->
                 OutlineCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(item.displayLabel(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${item.counted} / ${item.target}", style = MaterialTheme.typography.titleMedium, color = Palette.Green)
                     }
                 }

@@ -118,8 +118,8 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
             session?.takeIf { it.isOpen }?.let { open ->
                 val item = open.current
                 ContinueCard(
-                    title = open.title,
-                    zikr = item?.label ?: "",
+                    title = open.displayTitle(),
+                    zikr = item?.displayLabel() ?: "",
                     counted = item?.counted ?: 0,
                     target = item?.target ?: 1,
                     step = stringResource(R.string.step_of, open.currentIndex + 1, open.items.size),

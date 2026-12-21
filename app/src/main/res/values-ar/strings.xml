@@ -322,6 +322,9 @@
     <string name="scan_no_permission">لا يوجد إذن بالبحث</string>
     <string name="language">اللغة</string>
     <string name="language_system">لغة النظام</string>
+    <string name="mem_item_ayah">%1$s، الآية %2$d</string>
+    <string name="err_too_many">محاولات كثيرة جدًا، انتظر دقيقة</string>
+    <string name="err_server_down">الخادم غير متاح مؤقتًا، حاول لاحقًا</string>
     <plurals name="n_sets_of_zikrs">
         <item quantity="zero">لا أوراد</item>
         <item quantity="one">ورد واحد</item>

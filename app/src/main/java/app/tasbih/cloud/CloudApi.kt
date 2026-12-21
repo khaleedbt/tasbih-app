@@ -92,6 +92,11 @@ class CloudApi(private val res: Resources, private val baseUrl: String, private 
             is JSONArray -> detail.objects().joinToString("; ") { it.optString("msg") }
             else -> null
         }
-        return text?.takeIf { it.isNotBlank() } ?: res.getString(R.string.err_server_code, code)
+        return text?.takeIf { it.isNotBlank() } ?: when {
+            // 429 от nginx (ограничение входа) и 5xx приходят без JSON.
+            code == 429 -> res.getString(R.string.err_too_many)
+            code in 502..504 -> res.getString(R.string.err_server_down)
+            else -> res.getString(R.string.err_server_code, code)
+        }
     }
 }

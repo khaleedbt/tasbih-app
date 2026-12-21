@@ -65,7 +65,7 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                if (s.kind == SessionKind.MEMORIZE) stringResource(R.string.hist_memorize_prefix, s.title) else s.title,
+                                if (s.kind == SessionKind.MEMORIZE) stringResource(R.string.hist_memorize_prefix, s.displayTitle()) else s.title,
                                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                             Text(fmt.format(Date(s.startedAt)), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
@@ -79,7 +79,7 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
                         Spacer(Modifier.height(8.dp))
                         s.items.forEach { item ->
                             Row {
-                                Text(item.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.displayLabel(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     "${item.counted} / ${item.target}",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -109,7 +109,7 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(stringResource(R.string.hist_delete_q)) },
-            text = { Text(stringResource(R.string.hist_delete_hint, s.title, fmt.format(Date(s.startedAt)))) },
+            text = { Text(stringResource(R.string.hist_delete_hint, s.displayTitle(), fmt.format(Date(s.startedAt)))) },
             confirmButton = {
                 TextButton(onClick = { deleting = null; scope.launch { app.repository.deleteSession(s.id) } }) {
                     Text(stringResource(R.string.delete), color = Palette.Danger)
