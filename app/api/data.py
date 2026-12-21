@@ -96,7 +96,7 @@ async def put_ring_settings(body: RingSettingsIn, user: CurrentUser, db: Db) -> 
     row = await db.get(RingSettings, user.id, with_for_update=True)
     if row is not None and row.updated_at >= body.updated_at:
         return RingSettingsOut(settings=row.data, updated_at=row.updated_at, accepted=False)
-    data = body.settings.model_dump(mode="json")
+    data = body.settings.model_dump(mode="json", by_alias=True, exclude_none=True)
     if row is None:
         db.add(RingSettings(user_id=user.id, data=data, updated_at=body.updated_at))
     else:
