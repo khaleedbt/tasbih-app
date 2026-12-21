@@ -1,5 +1,7 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -210,7 +212,7 @@ fun SheetHeader(title: String, onClose: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Закрыть", tint = Palette.Ink) }
+        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = Palette.Ink) }
     }
 }
 
@@ -221,7 +223,7 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)?, action: (@Composable () -
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад", tint = Palette.Ink) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Palette.Ink) }
         }
         Text(
             title,

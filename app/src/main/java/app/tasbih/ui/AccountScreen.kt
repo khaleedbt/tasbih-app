@@ -1,5 +1,7 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -44,6 +47,7 @@ fun AccountScreen(app: TasbihApp, nav: Navigator) {
     val syncing by app.cloud.syncing.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val res = LocalResources.current
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
@@ -57,7 +61,7 @@ fun AccountScreen(app: TasbihApp, nav: Navigator) {
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        ScreenHeader("Аккаунт", nav::back)
+        ScreenHeader(stringResource(R.string.account), nav::back)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -66,73 +70,72 @@ fun AccountScreen(app: TasbihApp, nav: Navigator) {
                 var username by rememberSaveable { mutableStateOf("") }
                 var password by rememberSaveable { mutableStateOf("") }
                 Text(
-                    "Зикры, поминания, заучивание, история и настройки кольца будут храниться на сервере. " +
-                        "Место для намазов остаётся только на телефоне.",
+                    stringResource(R.string.acc_intro),
                     style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                 )
                 account.lastError?.let { Text(it, color = Palette.Danger) }
-                PrimaryButton("Начать без регистрации", Modifier.fillMaxWidth(), enabled = !busy) {
+                PrimaryButton(stringResource(R.string.start_without_signup), Modifier.fillMaxWidth(), enabled = !busy) {
                     run { app.cloud.loginGuest() }
                 }
                 Text(
-                    "Аккаунт создастся сам. Имя и пароль можно задать позже — тогда в него можно войти с другого телефона.",
+                    stringResource(R.string.acc_guest_hint),
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                 )
 
-                Text("Есть аккаунт", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-                Field("Имя", username, { username = it.trim() }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-                PasswordField("Пароль", password) { password = it }
+                Text(stringResource(R.string.acc_have_account), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+                Field(stringResource(R.string.acc_name), username, { username = it.trim() }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                PasswordField(stringResource(R.string.acc_password), password) { password = it }
                 error?.let { Text(it, color = Palette.Danger) }
                 val ready = !busy && username.length >= 3 && password.length >= 8
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SecondaryButton("Создать", Modifier.weight(1f)) {
+                    SecondaryButton(stringResource(R.string.acc_create), Modifier.weight(1f)) {
                         if (ready) run { app.cloud.login(username, password, register = true) }
                     }
-                    SecondaryButton("Войти", Modifier.weight(1f)) {
+                    SecondaryButton(stringResource(R.string.acc_login), Modifier.weight(1f)) {
                         if (ready) run { app.cloud.login(username, password, register = false) }
                     }
                 }
-                Text("Имя: латиница, цифры, _ . - (от 3 символов). Пароль — от 8 символов.",
+                Text(stringResource(R.string.acc_rules),
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             } else {
-                SettingRow("Аккаунт", if (account.guest) "без регистрации" else account.username)
+                SettingRow(stringResource(R.string.account), if (account.guest) stringResource(R.string.acc_guest) else account.username)
                 SettingRow(
-                    "Синхронизация",
+                    stringResource(R.string.acc_sync),
                     when {
-                        syncing -> "идёт…"
+                        syncing -> stringResource(R.string.acc_sync_running)
                         account.lastError != null -> account.lastError
-                        else -> account.lastSyncAt?.let(::syncedText) ?: "ещё не было"
+                        else -> account.lastSyncAt?.let { syncedText(it) } ?: stringResource(R.string.acc_sync_never)
                     },
                 )
-                PrimaryButton("Синхронизировать", Modifier.fillMaxWidth(), enabled = !syncing && !busy) {
+                PrimaryButton(stringResource(R.string.acc_sync_now), Modifier.fillMaxWidth(), enabled = !syncing && !busy) {
                     run { app.cloud.syncNow("вручную") }
                 }
 
                 if (account.guest) {
                     var username by rememberSaveable { mutableStateOf("") }
                     var password by rememberSaveable { mutableStateOf("") }
-                    Text("Задать имя и пароль", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+                    Text(stringResource(R.string.acc_claim_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
                     Text(
-                        "Чтобы войти с другого телефона и не потерять данные, если приложение удалить.",
+                        stringResource(R.string.acc_claim_hint),
                         style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                     )
-                    Field("Имя", username, { username = it.trim() }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-                    PasswordField("Пароль", password) { password = it }
-                    SecondaryButton("Сохранить", Modifier.fillMaxWidth()) {
+                    Field(stringResource(R.string.acc_name), username, { username = it.trim() }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                    PasswordField(stringResource(R.string.acc_password), password) { password = it }
+                    SecondaryButton(stringResource(R.string.save), Modifier.fillMaxWidth()) {
                         if (username.length >= 3 && password.length >= 8) run {
                             app.cloud.claim(username, password)
                             password = ""
-                            Toast.makeText(context, "Теперь можно входить по имени и паролю", Toast.LENGTH_SHORT).show()
-                        } else error = "Имя от 3 символов, пароль от 8"
+                            Toast.makeText(context, R.string.acc_claim_done, Toast.LENGTH_SHORT).show()
+                        } else error = res.getString(R.string.acc_claim_invalid)
                     }
                 }
 
                 error?.let { Text(it, color = Palette.Danger) }
 
-                SecondaryButton("Выйти", Modifier.fillMaxWidth().padding(top = 12.dp), color = Palette.Danger) {
+                SecondaryButton(stringResource(R.string.acc_logout), Modifier.fillMaxWidth().padding(top = 12.dp), color = Palette.Danger) {
                     if (account.guest) confirmLogout = true else run { app.cloud.logout() }
                 }
-                Text("После выхода всё остаётся на телефоне.", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                Text(stringResource(R.string.acc_logout_hint), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
         }
     }
@@ -140,12 +143,12 @@ fun AccountScreen(app: TasbihApp, nav: Navigator) {
     if (confirmLogout) {
         AlertDialog(
             onDismissRequest = { confirmLogout = false },
-            title = { Text("Выйти из аккаунта?") },
-            text = { Text("У аккаунта нет имени и пароля — войти в него снова не получится. На телефоне всё останется.") },
+            title = { Text(stringResource(R.string.acc_logout_q)) },
+            text = { Text(stringResource(R.string.acc_logout_guest_warn)) },
             confirmButton = {
-                TextButton(onClick = { confirmLogout = false; run { app.cloud.logout() } }) { Text("Выйти", color = Palette.Danger) }
+                TextButton(onClick = { confirmLogout = false; run { app.cloud.logout() } }) { Text(stringResource(R.string.acc_logout), color = Palette.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -161,9 +164,10 @@ private fun PasswordField(label: String, value: String, onChange: (String) -> Un
     )
 }
 
+@Composable
 private fun syncedText(ms: Long): String {
     val day = SimpleDateFormat("yyyyMMdd", Locale.ROOT)
     val today = day.format(Date()) == day.format(Date(ms))
-    return if (today) "сегодня " + SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(ms))
+    return if (today) stringResource(R.string.today_at, SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(ms)))
     else SimpleDateFormat("dd.MM.yy HH:mm", Locale.ROOT).format(Date(ms))
 }

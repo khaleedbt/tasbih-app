@@ -66,8 +66,8 @@ class SessionService : Service() {
             val nm = context.getSystemService(NotificationManager::class.java)
             if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
                 nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL, "Зикр идёт", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Пока идёт зикр — чтобы счёт кольца не прерывался"
+                    NotificationChannel(CHANNEL, context.getString(R.string.notif_session_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                        description = context.getString(R.string.notif_session_channel_desc)
                         setShowBadge(false)
                     },
                 )

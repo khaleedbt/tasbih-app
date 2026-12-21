@@ -1,5 +1,436 @@
 <resources>
-    <string name="app_name">Tasbih</string>
+    <string name="app_name" translatable="false">Tasbih</string>
     <string name="widget_ring_count_desc">Счёт на кольце</string>
     <string name="widget_session_desc">Счёт, текущий зикр и ближайший намаз</string>
+
+    <!-- ui/HomeScreen.kt -->
+    <string name="home_title">Зикр</string>
+    <string name="account">Аккаунт</string>
+    <string name="ring">Кольцо</string>
+    <string name="step_of">%1$d из %2$d</string>
+    <string name="home_sequences">Поминания</string>
+    <string name="home_single">Один зикр</string>
+    <string name="home_single_sub">быстрый счёт</string>
+    <string name="home_my_zikrs">Мои зикры</string>
+    <string name="home_history">История</string>
+    <string name="home_memorize">Заучивание</string>
+    <string name="home_memorize_sub">Коран</string>
+    <string name="home_stats">Статистика</string>
+    <string name="home_stats_sub">за неделю</string>
+    <string name="home_new_zikr">Новый зикр</string>
+    <string name="home_new_zikr_sub">Текст, транскрипция, число повторений</string>
+    <string name="continue_paused">На паузе · %1$s</string>
+    <string name="continue_running">Продолжить · %1$s</string>
+    <string name="ring_connecting">Подключение…</string>
+    <string name="ring_none">Нет кольца</string>
+    <string name="link_connected">подключено</string>
+    <string name="link_connecting">подключение…</string>
+    <string name="link_disconnected">не подключено</string>
+    <string name="battery_charging">заряжается</string>
+    <string name="battery_charged">заряжено</string>
+    <string name="battery_high">заряд высокий</string>
+    <string name="battery_medium">заряд средний</string>
+    <string name="battery_low">заряд низкий</string>
+    <string name="battery_empty">нужно зарядить</string>
+    <string name="language">Язык</string>
+    <string name="language_system">Как в системе</string>
+    <plurals name="n_sets_of_zikrs">
+        <item quantity="one">%d набор зикров</item>
+        <item quantity="few">%d набора зикров</item>
+        <item quantity="many">%d наборов зикров</item>
+        <item quantity="other">%d наборов зикров</item>
+    </plurals>
+    <plurals name="n_zikrs">
+        <item quantity="one">%d зикр</item>
+        <item quantity="few">%d зикра</item>
+        <item quantity="many">%d зикров</item>
+        <item quantity="other">%d зикров</item>
+    </plurals>
+    <plurals name="n_sessions">
+        <item quantity="one">%d занятие</item>
+        <item quantity="few">%d занятия</item>
+        <item quantity="many">%d занятий</item>
+        <item quantity="other">%d занятий</item>
+    </plurals>
+    <plurals name="n_repetitions">
+        <item quantity="one">%d повторение</item>
+        <item quantity="few">%d повторения</item>
+        <item quantity="many">%d повторений</item>
+        <item quantity="other">%d повторений</item>
+    </plurals>
+
+    <!-- prayer/PrayerTimes.kt -->
+    <string name="prayer_fajr">Фаджр</string>
+    <string name="prayer_dhuhr">Зухр</string>
+    <string name="prayer_asr">Аср</string>
+    <string name="prayer_maghrib">Магриб</string>
+    <string name="prayer_isha">Иша</string>
+
+    <!-- widget/TasbihWidgets.kt -->
+    <string name="widget_online">на связи</string>
+    <string name="widget_offline">нет связи</string>
+    <string name="widget_no_session">Нет начатого зикра</string>
+    <string name="widget_no_geo">Гео не задано</string>
+
+    <!-- ui/PrayerSection.kt -->
+    <string name="prayers">Намазы</string>
+    <string name="prayers_on_ring">Намазы на кольце</string>
+    <string name="prayers_on_ring_sub">времена и напоминания</string>
+    <string name="prayer_method">Метод расчёта</string>
+    <string name="by_default_suffix"> (по умолчанию)</string>
+    <string name="asr_hanafi">Ханафи</string>
+    <string name="asr_shafii">Шафии</string>
+    <string name="asr_shafii_long">Шафии (а также малики и ханбали)</string>
+    <string name="today">Сегодня</string>
+    <string name="times_app">Приложение</string>
+    <string name="sunrise">Восход</string>
+    <string name="prayers_need_location">Сначала задайте место в «Часы и место»: по нему кольцо считает времена.</string>
+    <string name="prayers_hint">Приложение считает без интернета тем же методом, что и кольцо. Если времена расходятся с вашим расписанием, подберите метод.</string>
+    <string name="cancel">Отмена</string>
+    <string name="isha_minutes_after_maghrib">%1$d мин после магриба</string>
+    <string name="method_angles">фаджр %1$s · иша %2$s</string>
+    <string name="method_maghrib"> · магриб %1$s</string>
+    <string name="asr_time">Время аср</string>
+
+    <!-- ui/RingLocation.kt -->
+    <string name="geo_locating">Определяем…</string>
+    <string name="geo_failed">Не удалось определить. Включите геолокацию или введите вручную.</string>
+    <string name="geo_done">Готово. Проверьте и сохраните.</string>
+    <string name="geo_no_permission">Без разрешения — введите координаты вручную.</string>
+    <string name="geo">Гео</string>
+    <string name="geo_hint">По нему кольцо считает времена намазов и киблу. Округляется до ~1 км, хранится только на телефоне и передаётся только кольцу.</string>
+    <string name="geo_from_phone">Взять с телефона</string>
+    <string name="latitude">Широта</string>
+    <string name="longitude">Долгота</string>
+    <string name="latitude_range">От -90 до 90</string>
+    <string name="longitude_range">От -180 до 180</string>
+    <string name="save">Сохранить</string>
+    <string name="forget">Забыть</string>
+
+    <!-- ui/Permissions.kt -->
+    <string name="perm_title">Доступ к Bluetooth</string>
+    <string name="perm_nearby">Чтобы найти кольцо и подключиться к нему, разрешите приложению «Устройства поблизости».</string>
+    <string name="perm_location_old">До Android 12 поиск Bluetooth-устройств требует разрешения на геолокацию. Местоположение не используется и не сохраняется.</string>
+    <string name="perm_grant">Дать разрешение</string>
+    <string name="perm_denied_forever">Если запрос не появляется, разрешение запрещено навсегда: откройте настройки приложения.</string>
+    <string name="perm_app_settings">Настройки приложения</string>
+    <string name="bt_off">Bluetooth выключен.</string>
+    <string name="bt_enable">Включить Bluetooth</string>
+    <string name="perm_location_needed">На этой версии Android для поиска BLE-устройств нужна включённая геолокация.</string>
+    <string name="perm_location_settings">Открыть настройки геолокации</string>
+    <string name="simulator_hint">Без кольца можно проверить интерфейс в режиме имитатора.</string>
+    <string name="simulator_mode">Режим имитатора</string>
+
+    <!-- ui/ShareDialogs.kt -->
+    <string name="share">Поделиться</string>
+    <string name="share_code_for_sequence">Код на поминание «%1$s»:</string>
+    <string name="share_code_for_zikr">Код на зикр «%1$s»:</string>
+    <string name="share_how_friend">Друг открывает Tasbih → «Поминания» или «Мои зикры» → «Ввести код».</string>
+    <string name="copy">Скопировать</string>
+    <string name="send">Отправить</string>
+    <string name="share_text_sequence">Поминание «%1$s» в Tasbih. Код: %2$s</string>
+    <string name="share_text_zikr">Зикр «%1$s» в Tasbih. Код: %2$s</string>
+    <string name="send_code">Отправить код</string>
+    <string name="done">Готово</string>
+    <string name="clip_label_code">Код Tasbih</string>
+    <string name="code_copied">Код скопирован</string>
+    <string name="sequence">Поминание</string>
+    <string name="zikr">Зикр</string>
+    <string name="enter_code">Ввести код</string>
+    <string name="code_7_chars">Код из 7 знаков</string>
+    <string name="from_author">от %1$s</string>
+    <string name="find">Найти</string>
+    <string name="add">Добавить</string>
+
+    <!-- ui/StatsScreen.kt -->
+    <string name="metric_zikrs">Зикры</string>
+    <string name="server_bad_response">Непонятный ответ сервера</string>
+    <string name="prev_week">Прошлая неделя</string>
+    <string name="next_week">Следующая неделя</string>
+    <string name="stats_need_account">Статистику считает сервер по вашим зикрам, заучиванию и нажатиям на кольце. Для этого нужен аккаунт — можно без регистрации.</string>
+    <string name="start_without_signup">Начать без регистрации</string>
+    <string name="no_data">Нет данных</string>
+    <string name="retry">Повторить</string>
+    <string name="stats_empty_week">За эту неделю занятий не было.</string>
+    <string name="stats_zikrs_label">зикров</string>
+    <string name="stats_ring_label">на кольце</string>
+    <string name="stats_sessions">Занятий</string>
+    <string name="stats_completed"> · завершено %1$d</string>
+    <string name="stats_active_days">Активных дней</string>
+    <string name="stats_memorize_reps">Повторений заучивания</string>
+    <string name="stats_by_day">По дням</string>
+    <string name="stats_by_task">По заданиям</string>
+    <string name="stats_to_end"> · до конца %1$d</string>
+    <string name="stats_by_zikr">По зикрам</string>
+    <string name="stats_by_memorize">По заучиванию</string>
+    <string name="this_week">Эта неделя · %1$s</string>
+    <string name="last_week">Прошлая неделя · %1$s</string>
+    <string name="change_up">+%1$d%% к прошлой</string>
+    <string name="change_down">%1$d%% к прошлой</string>
+    <string name="change_same">как на прошлой</string>
+    <string name="thousands_short">%1$sк</string>
+    <plurals name="n_times">
+        <item quantity="one">%d раз</item>
+        <item quantity="few">%d раза</item>
+        <item quantity="many">%d раз</item>
+        <item quantity="other">%d раз</item>
+    </plurals>
+    <plurals name="n_ayahs">
+        <item quantity="one">%d аят</item>
+        <item quantity="few">%d аята</item>
+        <item quantity="many">%d аятов</item>
+        <item quantity="other">%d аятов</item>
+    </plurals>
+    <string-array name="weekdays_short">
+        <item>Пн</item>
+        <item>Вт</item>
+        <item>Ср</item>
+        <item>Чт</item>
+        <item>Пт</item>
+        <item>Сб</item>
+        <item>Вс</item>
+    </string-array>
+
+    <!-- ui/SequenceScreens.kt -->
+    <string name="seq_empty_list">Пока нет поминаний. Нажмите «+», чтобы собрать зикры по порядку.</string>
+    <string name="empty">Пусто</string>
+    <string name="seq_summary">%1$s · %2$s</string>
+    <string name="seq_new">Новое поминание</string>
+    <string name="title">Название</string>
+    <string name="seq_name_hint">Например, Утреннее поминание</string>
+    <string name="seq_add_zikrs">Добавьте зикры</string>
+    <string name="seq_total"> · всего %1$d</string>
+    <string name="seq_add_zikr">Добавить зикр</string>
+    <string name="seq_delete">Удалить поминание</string>
+    <string name="seq_need_zikr_first">Сначала создайте зикр в разделе «Мои зикры».</string>
+    <string name="delete_named_q">Удалить «%1$s»?</string>
+    <string name="seq_delete_hint">Сами зикры и история занятий останутся.</string>
+    <string name="delete">Удалить</string>
+    <string name="move_up">Выше</string>
+    <string name="move_down">Ниже</string>
+    <string name="remove">Убрать</string>
+    <string name="how_many_times_default">Сколько раз (по умолчанию %1$d)</string>
+    <string name="range_1_to">От 1 до %1$d</string>
+    <plurals name="n_steps">
+        <item quantity="one">%d шаг</item>
+        <item quantity="few">%d шага</item>
+        <item quantity="many">%d шагов</item>
+        <item quantity="other">%d шагов</item>
+    </plurals>
+
+    <!-- ui/MemorizeScreen.kt -->
+    <string name="mem_empty">Пока ничего нет. Нажмите «+», чтобы выбрать суру и аяты.</string>
+    <string name="mem_each_ayah_suffix"> каждый аят</string>
+    <string name="mem_done_times"> · пройдено %1$s</string>
+    <string name="mem_new">Новое заучивание</string>
+    <string name="delete_q">Удалить?</string>
+    <string name="mem_delete_hint">«%1$s» уберётся из списка. Прошлые занятия в истории останутся.</string>
+    <string name="mem_enter_ayahs">Укажите аяты</string>
+    <string name="mem_surah_has">В суре %1$s</string>
+    <string name="mem_from_gt_to">«С» больше, чем «по»</string>
+    <string name="mem_from_ayah">С аята</string>
+    <string name="mem_to_ayah">По аят</string>
+    <string name="mem_each_ayah">Каждый аят отдельно</string>
+    <string name="mem_per_ayah_hint">аят %1$d ×%2$s, затем аят %3$d ×%2$s…</string>
+    <string name="mem_whole_hint">весь отрывок ×%1$s</string>
+    <string name="mem_how_many">Сколько повторений</string>
+    <string name="mem_own_number">Своё число</string>
+    <string name="mem_start">Начать · %1$s → 0</string>
+    <string name="surah">Сура</string>
+    <string name="choose">Выбрать</string>
+    <string name="surah_search">Номер или название</string>
+
+    <!-- ui/AccountScreen.kt -->
+    <string name="acc_intro">Зикры, поминания, заучивание, история и настройки кольца будут храниться на сервере. Место для намазов остаётся только на телефоне.</string>
+    <string name="acc_guest_hint">Аккаунт создастся сам. Имя и пароль можно задать позже — тогда в него можно войти с другого телефона.</string>
+    <string name="acc_have_account">Есть аккаунт</string>
+    <string name="acc_name">Имя</string>
+    <string name="acc_password">Пароль</string>
+    <string name="acc_create">Создать</string>
+    <string name="acc_login">Войти</string>
+    <string name="acc_rules">Имя: латиница, цифры, _ . - (от 3 символов). Пароль — от 8 символов.</string>
+    <string name="acc_guest">без регистрации</string>
+    <string name="acc_sync">Синхронизация</string>
+    <string name="acc_sync_running">идёт…</string>
+    <string name="acc_sync_never">ещё не было</string>
+    <string name="acc_sync_now">Синхронизировать</string>
+    <string name="acc_claim_title">Задать имя и пароль</string>
+    <string name="acc_claim_hint">Чтобы войти с другого телефона и не потерять данные, если приложение удалить.</string>
+    <string name="acc_claim_done">Теперь можно входить по имени и паролю</string>
+    <string name="acc_claim_invalid">Имя от 3 символов, пароль от 8</string>
+    <string name="acc_logout">Выйти</string>
+    <string name="acc_logout_hint">После выхода всё остаётся на телефоне.</string>
+    <string name="acc_logout_q">Выйти из аккаунта?</string>
+    <string name="acc_logout_guest_warn">У аккаунта нет имени и пароля — войти в него снова не получится. На телефоне всё останется.</string>
+    <string name="today_at">сегодня %1$s</string>
+
+    <!-- ui/ZikrScreens.kt -->
+    <string name="zikr_empty_list">Пока нет зикров. Нажмите «+», чтобы добавить.</string>
+    <string name="zikr_target">цель %1$d</string>
+    <string name="zikr_text">Текст</string>
+    <string name="zikr_translit">Транскрипция (необязательно)</string>
+    <string name="how_many_times">Сколько раз</string>
+    <string name="zikr_delete">Удалить зикр</string>
+    <string name="zikr_delete_q">Удалить зикр?</string>
+    <string name="zikr_delete_hint">Зикр уберётся из всех поминаний. Прошлые занятия в истории останутся.</string>
+
+    <!-- ui/SessionScreen.kt -->
+    <string name="sess_item_done_next">«%1$s» готово. Дальше: %2$s</string>
+    <string name="sess_item_done">«%1$s» готово</string>
+    <string name="sess_ring_reset">Сброс на кольце: «%1$s» начато заново</string>
+    <string name="session">Занятие</string>
+    <string name="sess_none">Сейчас нет открытого занятия.</string>
+    <string name="to_home">На главную</string>
+    <string name="sess_stop_q">Завершить занятие?</string>
+    <string name="sess_stop_hint">Оно сохранится в истории как незавершённое, его можно будет продолжить.</string>
+    <string name="finish">Завершить</string>
+    <string name="sess_reset_memorize_q">Начать отсчёт заново?</string>
+    <string name="sess_reset_zikr_q">Начать зикр заново?</string>
+    <string name="sess_reset_hint">Счёт текущего пункта обнулится. Счётчик на кольце не изменится.</string>
+    <string name="reset">Сбросить</string>
+    <string name="sess_restart_zikr">Начать зикр заново</string>
+    <string name="sess_progress">Зикр %1$d из %2$d · всего %3$d / %4$d</string>
+    <string name="sess_left_of">осталось из %1$d</string>
+    <string name="sess_of">из %1$d</string>
+    <string name="sess_hint_paused">Пауза — нажатия кольца не считаются</string>
+    <string name="sess_hint_connecting">Подключение к кольцу… Пока можно нажимать на экран</string>
+    <string name="sess_hint_tap">Нажимайте в любом месте экрана</string>
+    <string name="sess_next">Далее: %1$s ×%2$d</string>
+    <string name="continue_">Продолжить</string>
+    <string name="pause">Пауза</string>
+    <string name="sess_done_summary">%1$s · %2$s</string>
+    <string name="again">Ещё раз</string>
+
+    <!-- ui/HistoryScreen.kt -->
+    <string name="hist_empty">Здесь появятся ваши занятия.</string>
+    <string name="hist_memorize_prefix">Заучивание: %1$s</string>
+    <string name="open">Открыть</string>
+    <string name="hist_delete_q">Удалить запись?</string>
+    <string name="hist_delete_hint">«%1$s» от %2$s. Это удалит запись только в приложении, не на кольце.</string>
+    <string name="hist_ring_taps">Нажатия на кольце</string>
+    <string name="hist_ring_wait">запись начнётся при подключении кольца</string>
+    <string name="hist_ring_all">все нажатия, не только в зикре</string>
+    <string name="today_lower">сегодня</string>
+    <string name="hist_offline">  (без связи %1$d)</string>
+    <string name="total">Всего</string>
+    <string name="yesterday">Вчера</string>
+    <string name="status_active">идёт</string>
+    <string name="status_paused">пауза</string>
+    <string name="status_completed">завершено</string>
+    <string name="status_stopped">не закончено</string>
+
+    <!-- ui/RingScreen.kt -->
+    <string name="ring_not_chosen">Кольцо не выбрано</string>
+    <string name="disconnect">Отключить</string>
+    <string name="connect">Подключить</string>
+    <string name="ring_find">Найти кольцо</string>
+    <string name="ring_other">Другое кольцо</string>
+    <string name="ring_one_connection">Кольцо держит только одно соединение. Если оно подключено к iQIBLA Life, остановите это приложение: Настройки → Приложения → iQIBLA Life → Остановить.</string>
+    <string name="ring_auto_reconnect">Переподключаться автоматически</string>
+    <string name="ring_auto_reconnect_sub">при запуске и после потери связи</string>
+    <string name="ring_settings">Настройки на кольце</string>
+    <string name="refresh">Обновить</string>
+    <string name="ring_reading">Читаем настройки…</string>
+    <string name="ring_connect_to_see">Подключите кольцо, чтобы увидеть его настройки.</string>
+    <string name="ring_reminder">Напоминание</string>
+    <string name="ring_goal">Цель</string>
+    <string name="ring_rotation">Поворот</string>
+    <string name="ring_flipped">перевёрнут</string>
+    <string name="ring_normal">обычный</string>
+    <string name="ring_screen">Экран</string>
+    <string name="seconds_short">%1$d с</string>
+    <string name="ring_tasks">Задания</string>
+    <string name="ring_tasks_yes">поддерживаются</string>
+    <string name="no">нет</string>
+    <string name="ring_language">Язык кольца</string>
+    <string name="number_sign">№%1$d</string>
+    <string name="ring_brightness">Яркость</string>
+    <string name="ring_level">уровень %1$d</string>
+    <string name="ring_power_save">Энергосбережение</string>
+    <string name="on">включено</string>
+    <string name="off">выключено</string>
+    <string name="ring_tap_to_change">Нажмите на зелёное значение, чтобы изменить. После изменения настройки перечитываются с кольца.</string>
+    <string name="ring_clock_place">Часы и место</string>
+    <string name="not_set">не задано</string>
+    <string name="ring_clock">Часы кольца</string>
+    <string name="ring_clock_not_synced">не сверены</string>
+    <string name="ring_sync_clock">Сверить часы</string>
+    <string name="ring_clock_hint">Часы сверяются при каждом подключении и по запросу кольца: время, часовой пояс и место.</string>
+    <string name="ring_clock_need_geo">Пока место не задано, часы кольца не сверяются: вместе со временем кольцу нужны координаты.</string>
+    <string name="app_section">Приложение</string>
+    <string name="keep_screen_on">Не гасить экран телефона</string>
+    <string name="keep_screen_on_sub">пока приложение открыто</string>
+    <string name="firmware">Прошивка %1$s</string>
+    <string name="protocol"> · протокол %1$s</string>
+    <string name="debug_in">До отладки: %1$d</string>
+    <string name="flip_q">Перевернуть экран кольца?</string>
+    <string name="flip_hint">Удобно, если носите кольцо на другой руке. Повторное нажатие вернёт как было.</string>
+    <string name="flip">Перевернуть</string>
+    <string name="reminder_title">Напоминание о зикре</string>
+    <string name="reminder_on">Напоминать</string>
+    <string name="reminder_how_often">Как часто</string>
+    <string name="hours_short">%1$d ч</string>
+    <string name="minutes_short">%1$d мин</string>
+    <string name="from">С</string>
+    <string name="to">До</string>
+    <string name="screen_off_title">Экран кольца гаснет через</string>
+    <string name="ring_goal_title">Цель на кольце</string>
+    <string name="range_goal">От 1 до 99999</string>
+    <string name="scan_searching">Ищем… Нажмите на кольцо, чтобы оно проснулось.</string>
+    <string name="scan_stopped">Поиск остановлен.</string>
+    <string name="scan_signal">сигнал %1$d dBm</string>
+    <string name="scan_again">Искать снова</string>
+    <!-- Языки кольца по индексу (из iQIBLA Life). -->
+    <string-array name="ring_languages">
+        <item>арабский</item>
+        <item>английский</item>
+        <item>французский</item>
+        <item>урду</item>
+        <item>турецкий</item>
+        <item>китайский</item>
+        <item>индонезийский</item>
+        <item>хинди</item>
+        <item>персидский</item>
+        <item>немецкий</item>
+        <item>тайский</item>
+        <item>русский</item>
+        <item>малайский</item>
+    </string-array>
+
+    <!-- cloud/CloudApi.kt -->
+    <string name="err_bad_server_url">Неверный адрес сервера</string>
+    <string name="err_no_connection">Нет связи с сервером</string>
+    <string name="err_server_code">Ошибка сервера (%1$d)</string>
+
+    <!-- cloud/CloudSync.kt -->
+    <string name="err_login_required">Войдите в аккаунт</string>
+    <string name="err_sync_failed">Не удалось синхронизировать</string>
+    <string name="err_login_again">Войдите снова</string>
+    <string name="error">Ошибка</string>
+
+    <!-- notify/ZikrNotifier.kt -->
+    <string name="notif_item_done">Готово: %1$s</string>
+    <string name="notif_next">Дальше: %1$s</string>
+    <string name="notif_memorize_done">Заучивание: все повторения</string>
+    <string name="notif_goal_done">Цель выполнена</string>
+    <string name="notif_goal_channel">Цель зикра</string>
+    <string name="notif_goal_channel_desc">Когда набрано нужное число повторений</string>
+
+    <!-- notify/SessionService.kt -->
+    <string name="notif_session_channel">Зикр идёт</string>
+    <string name="notif_session_channel_desc">Пока идёт зикр — чтобы счёт кольца не прерывался</string>
+
+    <!-- TasbihApp.kt -->
+    <string name="notif_left">осталось %1$d</string>
+    <string name="notif_step"> · %1$s</string>
+
+    <!-- ui/Kit.kt -->
+    <string name="close">Закрыть</string>
+    <string name="back">Назад</string>
+
+    <!-- ble/BleScanner.kt -->
+    <string name="scan_failed">Сканирование не запустилось, код %1$d</string>
+    <string name="bt_off_short">Bluetooth выключен</string>
+    <string name="scan_unavailable">BLE-сканер недоступен</string>
+    <string name="scan_no_permission">Нет разрешения на сканирование</string>
 </resources>

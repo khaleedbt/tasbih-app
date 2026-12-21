@@ -1,5 +1,6 @@
 package app.tasbih
 
+import app.tasbih.R
 import android.app.Application
 import app.tasbih.ble.BleScanner
 import app.tasbih.ble.GattRingTransport
@@ -73,8 +74,8 @@ class TasbihApp : Application() {
             sessions.current
                 .map { s ->
                     val item = s?.takeIf { it.status == app.tasbih.data.SessionStatus.ACTIVE }?.current ?: return@map null
-                    val count = if (s.kind == app.tasbih.data.SessionKind.MEMORIZE) "осталось ${item.target - item.counted}" else "${item.counted} / ${item.target}"
-                    val step = if (s.items.size > 1) " · ${s.currentIndex + 1} из ${s.items.size}" else ""
+                    val count = if (s.kind == app.tasbih.data.SessionKind.MEMORIZE) getString(R.string.notif_left, item.target - item.counted) else "${item.counted} / ${item.target}"
+                    val step = if (s.items.size > 1) getString(R.string.notif_step, getString(R.string.step_of, s.currentIndex + 1, s.items.size)) else ""
                     s.title to "${item.label.take(40)} · $count$step"
                 }
                 .distinctUntilChanged()

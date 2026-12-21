@@ -1,5 +1,7 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,12 +54,12 @@ fun PrayerSection(
     onAsr: () -> Unit,
 ) {
     val canSend = ready && hasLocation
-    Text("Намазы", style = MaterialTheme.typography.titleLarge)
+    Text(stringResource(R.string.prayers), style = MaterialTheme.typography.titleLarge)
     OutlineCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Намазы на кольце", style = MaterialTheme.typography.titleMedium)
-                Text("времена и напоминания", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                Text(stringResource(R.string.prayers_on_ring), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.prayers_on_ring_sub), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
             }
             Switch(
                 checked = ringOn == true,
@@ -67,11 +69,11 @@ fun PrayerSection(
             )
         }
         SettingRow(
-            "Метод расчёта",
-            PrayerMethods.byIndex(method).short + if (methodChosen) "" else " (по умолчанию)",
+            stringResource(R.string.prayer_method),
+            PrayerMethods.byIndex(method).short + if (methodChosen) "" else stringResource(R.string.by_default_suffix),
             onClick = onMethod.takeIf { canSend },
         )
-        SettingRow("Аср", if (hanafi) "Ханафи" else "Шафии", onClick = onAsr.takeIf { canSend })
+        SettingRow(stringResource(R.string.prayer_asr), stringResource(if (hanafi) R.string.asr_hanafi else R.string.asr_shafii), onClick = onAsr.takeIf { canSend })
 
         if (lat != null && lon != null) {
             val today = remember(lat, lon, method, hanafi) {
@@ -81,20 +83,19 @@ fun PrayerSection(
                 PrayerCalculator.compute(date, lat, lon, offset, PrayerMethods.byIndex(method), hanafi)
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Palette.Muted.copy(alpha = 0.2f))
-            TimesRow("Сегодня", "Приложение", "Кольцо", header = true)
+            TimesRow(stringResource(R.string.today), stringResource(R.string.times_app), stringResource(R.string.ring), header = true)
             PRAYER_NAMES.forEachIndexed { i, name ->
                 val app = hhmm(today.five[i])
                 val ring = ringTimes.getOrNull(i)
-                TimesRow(name, app, ring ?: "—", mismatch = ring != null && ring != app)
-                if (i == 0) TimesRow("Восход", hhmm(today.sunrise), "")
+                TimesRow(stringResource(name), app, ring ?: "—", mismatch = ring != null && ring != app)
+                if (i == 0) TimesRow(stringResource(R.string.sunrise), hhmm(today.sunrise), "")
             }
         }
     }
     Text(
         when {
-            !hasLocation -> "Сначала задайте место в «Часы и место»: по нему кольцо считает времена."
-            else -> "Приложение считает без интернета тем же методом, что и кольцо. Если времена расходятся " +
-                "с вашим расписанием, подберите метод."
+            !hasLocation -> stringResource(R.string.prayers_need_location)
+            else -> stringResource(R.string.prayers_hint)
         },
         style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
     )
@@ -120,7 +121,7 @@ private fun TimesRow(name: String, app: String, ring: String, header: Boolean = 
 fun PrayerMethodDialog(current: Int, onDismiss: () -> Unit, onSelect: (Int) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Метод расчёта") },
+        title = { Text(stringResource(R.string.prayer_method)) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 PrayerMethods.all.forEach { m ->
@@ -141,25 +142,27 @@ fun PrayerMethodDialog(current: Int, onDismiss: () -> Unit, onSelect: (Int) -> U
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         containerColor = Palette.Surface,
     )
 }
 
+@Composable
 private fun methodDetails(m: app.tasbih.prayer.PrayerMethod): String {
     fun deg(v: Double) = (if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()) + "°"
-    val isha = if (m.ishaMinutes) "${m.isha.toInt()} мин после магриба" else deg(m.isha)
-    return "фаджр ${deg(m.fajr)} · иша $isha" + (m.maghribAngle?.let { " · магриб ${deg(it)}" } ?: "")
+    val isha = if (m.ishaMinutes) stringResource(R.string.isha_minutes_after_maghrib, m.isha.toInt()) else deg(m.isha)
+    return stringResource(R.string.method_angles, deg(m.fajr), isha) +
+        (m.maghribAngle?.let { stringResource(R.string.method_maghrib, deg(it)) } ?: "")
 }
 
 @Composable
 fun AsrDialog(hanafi: Boolean, onDismiss: () -> Unit, onSelect: (Boolean) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Время аср") },
+        title = { Text(stringResource(R.string.asr_time)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(false to "Шафии (а также малики и ханбали)", true to "Ханафи").forEach { (h, title) ->
+                listOf(false to stringResource(R.string.asr_shafii_long), true to stringResource(R.string.asr_hanafi)).forEach { (h, title) ->
                     Row(
                         Modifier.fillMaxWidth().clickable { onSelect(h) },
                         verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +177,7 @@ fun AsrDialog(hanafi: Boolean, onDismiss: () -> Unit, onSelect: (Boolean) -> Uni
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         containerColor = Palette.Surface,
     )
 }

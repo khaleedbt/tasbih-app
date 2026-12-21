@@ -1,5 +1,6 @@
 package app.tasbih.widget
 
+import androidx.glance.LocalContext
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -66,8 +67,9 @@ private fun CountRow(d: WidgetData, countSize: Int) {
         Spacer(GlanceModifier.width(10.dp))
         Text(d.ringCount?.toString() ?: "—", style = style(countSize, bold = true))
         Spacer(GlanceModifier.defaultWeight())
+        val ctx = LocalContext.current
         Text(
-            if (d.connected) d.battery ?: "на связи" else "нет связи",
+            ctx.getString(if (d.connected) d.battery ?: R.string.widget_online else R.string.widget_offline),
             style = style(12, color = if (d.connected) Soft else Gold),
         )
     }
@@ -107,11 +109,11 @@ class SessionWidget : GlanceAppWidget() {
                         Text("${s.counted} / ${s.target}", style = style(13, bold = true))
                     }
                 } else {
-                    Text("Нет начатого зикра", style = style(14, color = Soft))
+                    Text(LocalContext.current.getString(R.string.widget_no_session), style = style(14, color = Soft))
                 }
                 Spacer(GlanceModifier.height(10.dp))
                 Text(
-                    d.nextPrayer?.let { "${it.name} · ${it.time}" } ?: "Гео не задано",
+                    LocalContext.current.let { c -> d.nextPrayer?.let { "${c.getString(it.name)} · ${it.time}" } ?: c.getString(R.string.widget_no_geo) },
                     style = style(13, color = Gold),
                 )
             }

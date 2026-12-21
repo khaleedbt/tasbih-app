@@ -1,5 +1,7 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -67,63 +69,62 @@ fun RingLocationDialog(
     val context = LocalContext.current
     var latText by remember { mutableStateOf(lat?.let { String.format(Locale.US, "%.2f", it) } ?: "") }
     var lonText by remember { mutableStateOf(lon?.let { String.format(Locale.US, "%.2f", it) } ?: "") }
-    var status by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<Int?>(null) }
 
     val latV = latText.replace(',', '.').toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
     val lonV = lonText.replace(',', '.').toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
 
     fun fill() {
-        status = "Определяем…"
+        status = R.string.geo_locating
         phoneLocation(context) { loc ->
             if (loc == null) {
-                status = "Не удалось определить. Включите геолокацию или введите вручную."
+                status = R.string.geo_failed
             } else {
                 latText = String.format(Locale.US, "%.2f", roundCoord(loc.latitude))
                 lonText = String.format(Locale.US, "%.2f", roundCoord(loc.longitude))
-                status = "Готово. Проверьте и сохраните."
+                status = R.string.geo_done
             }
         }
     }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) fill() else status = "Без разрешения — введите координаты вручную."
+        if (granted) fill() else status = R.string.geo_no_permission
     }
 
     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Гео") },
+        title = { Text(stringResource(R.string.geo)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "По нему кольцо считает времена намазов и киблу. Округляется до ~1 км, хранится только на телефоне " +
-                        "и передаётся только кольцу.",
+                    stringResource(R.string.geo_hint),
                     style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                 )
-                SecondaryButton("Взять с телефона", Modifier.fillMaxWidth()) {
+                SecondaryButton(stringResource(R.string.geo_from_phone), Modifier.fillMaxWidth()) {
                     if (hasCoarse(context)) fill() else permLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                 }
-                status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Muted) }
+                status?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = Palette.Muted) }
                 Field(
-                    "Широта", latText, { latText = it.take(10) }, placeholder = "55.75", keyboard = number,
-                    error = if (latText.isNotEmpty() && latV == null) "От -90 до 90" else null,
+                    stringResource(R.string.latitude), latText, { latText = it.take(10) }, placeholder = "55.75", keyboard = number,
+                    error = if (latText.isNotEmpty() && latV == null) stringResource(R.string.latitude_range) else null,
                 )
                 Field(
-                    "Долгота", lonText, { lonText = it.take(11) }, placeholder = "37.62", keyboard = number,
-                    error = if (lonText.isNotEmpty() && lonV == null) "От -180 до 180" else null,
+                    stringResource(R.string.longitude), lonText, { lonText = it.take(11) }, placeholder = "37.62", keyboard = number,
+                    error = if (lonText.isNotEmpty() && lonV == null) stringResource(R.string.longitude_range) else null,
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = { if (latV != null && lonV != null) onSave(latV, lonV) }, enabled = latV != null && lonV != null) {
-                Text("Сохранить", color = Palette.Green)
+                Text(stringResource(R.string.save), color = Palette.Green)
             }
         },
         dismissButton = {
             if (lat != null) {
-                TextButton(onClick = onForget) { Text("Забыть", color = Palette.Muted) }
+                TextButton(onClick = onForget) { Text(stringResource(R.string.forget), color = Palette.Muted) }
             } else {
-                TextButton(onClick = onDismiss) { Text("Отмена") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
         containerColor = Palette.Surface,

@@ -2,6 +2,9 @@
 
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,7 +71,7 @@ private const val DEBUG_TAPS = 7
 fun RingScreen(app: TasbihApp, nav: Navigator) {
     val controller = app.controller
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Кольцо", nav::back)
+        ScreenHeader(stringResource(R.string.ring), nav::back)
         BluetoothGate {
             RingContent(app, onDebug = { nav.go(Route.Debug) })
         }
@@ -81,6 +85,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
     val settings by controller.settings.collectAsStateWithLifecycle()
     val latest by controller.latest.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val res = LocalResources.current
     var searching by remember { mutableStateOf(false) }
     var taps by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Edit?>(null) }
@@ -100,14 +105,14 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        link.name ?: settings.lastName ?: "Кольцо не выбрано",
+                        link.name ?: settings.lastName ?: stringResource(R.string.ring_not_chosen),
                         style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         when {
-                            ready -> "подключено" + (info?.let { batteryText(it.batteryLevel, it.charging) }?.let { " · $it" } ?: "")
-                            link.isBusy -> "подключение…"
-                            else -> "не подключено"
+                            ready -> stringResource(R.string.link_connected) + (info?.let { batteryText(it.batteryLevel, it.charging) }?.let { " · " + stringResource(it) } ?: "")
+                            link.isBusy -> stringResource(R.string.link_connecting)
+                            else -> stringResource(R.string.link_disconnected)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (ready) Palette.Green else Palette.Muted,
@@ -119,10 +124,10 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val last = settings.lastAddress
                 when {
-                    ready || link.isBusy -> SecondaryButton("Отключить", Modifier.weight(1f), onClick = controller::disconnect)
-                    last != null -> PrimaryButton("Подключить", Modifier.weight(1f)) { controller.connect(last, settings.lastName) }
+                    ready || link.isBusy -> SecondaryButton(stringResource(R.string.disconnect), Modifier.weight(1f), onClick = controller::disconnect)
+                    last != null -> PrimaryButton(stringResource(R.string.connect), Modifier.weight(1f)) { controller.connect(last, settings.lastName) }
                 }
-                SecondaryButton(if (settings.lastAddress == null) "Найти кольцо" else "Другое кольцо", Modifier.weight(1f)) {
+                SecondaryButton(stringResource(if (settings.lastAddress == null) R.string.ring_find else R.string.ring_other), Modifier.weight(1f)) {
                     searching = true
                 }
             }
@@ -130,8 +135,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
 
         if (settings.lastAddress == null) {
             Text(
-                "Кольцо держит только одно соединение. Если оно подключено к iQIBLA Life, остановите это приложение: " +
-                    "Настройки → Приложения → iQIBLA Life → Остановить.",
+                stringResource(R.string.ring_one_connection),
                 style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
             )
         }
@@ -139,8 +143,8 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
         OutlineCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Переподключаться автоматически", style = MaterialTheme.typography.titleMedium)
-                    Text("при запуске и после потери связи", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                    Text(stringResource(R.string.ring_auto_reconnect), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.ring_auto_reconnect_sub), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                 }
                 Switch(
                     checked = settings.autoReconnect,
@@ -152,54 +156,54 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
 
         // ------------------------------------------------------------ настройки на кольце
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Настройки на кольце", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.ring_settings), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             IconButton(onClick = { controller.send(DiagCommand.CAPABILITIES) }, enabled = ready) {
-                Icon(Icons.Rounded.Refresh, "Обновить", tint = if (ready) Palette.Green else Palette.Muted)
+                Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), tint = if (ready) Palette.Green else Palette.Muted)
             }
         }
         if (ring == null) {
             Text(
-                if (ready) "Читаем настройки…" else "Подключите кольцо, чтобы увидеть его настройки.",
+                stringResource(if (ready) R.string.ring_reading else R.string.ring_connect_to_see),
                 style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
             )
         } else {
             OutlineCard {
-                SettingRow("Напоминание", reminderText(ring), onClick = { editing = Edit.REMINDER }.takeIf { ready })
-                SettingRow("Цель", ring.goal?.let { "$it" })
-                SettingRow("Поворот", ring.screenFlipped?.let { if (it) "перевёрнут" else "обычный" }, onClick = { editing = Edit.FLIP }.takeIf { ready })
-                latest.screen?.screenOffTime?.let { SettingRow("Экран", "$it с", onClick = { editing = Edit.SCREEN_OFF }.takeIf { ready }) }
-                SettingRow("Задания", ring.supportsTasks?.let { if (it) "поддерживаются" else "нет" })
-                SettingRow("Язык кольца", ring.language?.let { RING_LANGUAGES.getOrNull(it) ?: "№$it" })
-                SettingRow("Яркость", ring.brightness?.let { "уровень $it" })
-                ring.powerSave?.let { SettingRow("Энергосбережение", if (it) "включено" else "выключено") }
+                SettingRow(stringResource(R.string.ring_reminder), reminderText(ring), onClick = { editing = Edit.REMINDER }.takeIf { ready })
+                SettingRow(stringResource(R.string.ring_goal), ring.goal?.let { "$it" })
+                SettingRow(stringResource(R.string.ring_rotation), ring.screenFlipped?.let { stringResource(if (it) R.string.ring_flipped else R.string.ring_normal) }, onClick = { editing = Edit.FLIP }.takeIf { ready })
+                latest.screen?.screenOffTime?.let { SettingRow(stringResource(R.string.ring_screen), stringResource(R.string.seconds_short, it), onClick = { editing = Edit.SCREEN_OFF }.takeIf { ready }) }
+                SettingRow(stringResource(R.string.ring_tasks), ring.supportsTasks?.let { stringResource(if (it) R.string.ring_tasks_yes else R.string.no) })
+                SettingRow(stringResource(R.string.ring_language), ring.language?.let { stringArrayResource(R.array.ring_languages).getOrNull(it) ?: stringResource(R.string.number_sign, it) })
+                SettingRow(stringResource(R.string.ring_brightness), ring.brightness?.let { stringResource(R.string.ring_level, it) })
+                ring.powerSave?.let { SettingRow(stringResource(R.string.ring_power_save), stringResource(if (it) R.string.on else R.string.off)) }
             }
             Text(
-                "Нажмите на зелёное значение, чтобы изменить. После изменения настройки перечитываются с кольца.",
+                stringResource(R.string.ring_tap_to_change),
                 style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
             )
         }
 
         // ------------------------------------------------------------ часы и место
-        Text("Часы и место", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.ring_clock_place), style = MaterialTheme.typography.titleLarge)
         OutlineCard {
             val lat = settings.ringLat
             val lon = settings.ringLon
             SettingRow(
-                "Гео",
-                if (lat != null && lon != null) coordText(lat, lon) else "не задано",
+                stringResource(R.string.geo),
+                if (lat != null && lon != null) coordText(lat, lon) else stringResource(R.string.not_set),
                 onClick = { editing = Edit.LOCATION },
             )
-            SettingRow("Часы кольца", settings.lastTimeSyncMs?.let { syncedText(it) } ?: "не сверены")
+            SettingRow(stringResource(R.string.ring_clock), settings.lastTimeSyncMs?.let { syncedText(it) } ?: stringResource(R.string.ring_clock_not_synced))
             Spacer(Modifier.height(8.dp))
-            PrimaryButton("Сверить часы", Modifier.fillMaxWidth(), enabled = ready && settings.hasRingLocation) {
+            PrimaryButton(stringResource(R.string.ring_sync_clock), Modifier.fillMaxWidth(), enabled = ready && settings.hasRingLocation) {
                 controller.syncTime()
             }
         }
         Text(
             if (settings.hasRingLocation) {
-                "Часы сверяются при каждом подключении и по запросу кольца: время, часовой пояс и место."
+                stringResource(R.string.ring_clock_hint)
             } else {
-                "Пока место не задано, часы кольца не сверяются: вместе со временем кольцу нужны координаты."
+                stringResource(R.string.ring_clock_need_geo)
             },
             style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
         )
@@ -220,12 +224,12 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
         )
 
         // ------------------------------------------------------------ приложение
-        Text("Приложение", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.app_section), style = MaterialTheme.typography.titleLarge)
         OutlineCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Не гасить экран телефона", style = MaterialTheme.typography.titleMedium)
-                    Text("пока приложение открыто", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                    Text(stringResource(R.string.keep_screen_on), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.keep_screen_on_sub), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                 }
                 Switch(
                     checked = settings.keepScreenOn,
@@ -233,11 +237,12 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                     colors = SwitchDefaults.colors(checkedTrackColor = Palette.Green),
                 )
             }
+            LanguageRow()
         }
 
         // Строка «Прошивка»: семь нажатий открывают отладку.
         Text(
-            "Прошивка " + (info?.version ?: "—") + (ring?.protocolVersion?.let { " · протокол $it" } ?: ""),
+            stringResource(R.string.firmware, info?.version ?: "—") + (ring?.protocolVersion?.let { stringResource(R.string.protocol, it.toString()) } ?: ""),
             style = MaterialTheme.typography.bodySmall,
             color = Palette.Muted,
             textAlign = TextAlign.Center,
@@ -249,7 +254,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                 val left = DEBUG_TAPS - taps
                 when {
                     left <= 0 -> { taps = 0; onDebug() }
-                    left <= 3 -> Toast.makeText(context, "До отладки: $left", Toast.LENGTH_SHORT).show()
+                    left <= 3 -> Toast.makeText(context, res.getString(R.string.debug_in, left), Toast.LENGTH_SHORT).show()
                 }
             }.padding(vertical = 12.dp),
         )
@@ -271,10 +276,10 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
         }
         Edit.FLIP -> AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("Перевернуть экран кольца?") },
-            text = { Text("Удобно, если носите кольцо на другой руке. Повторное нажатие вернёт как было.") },
-            confirmButton = { TextButton(onClick = { controller.flipScreen(); editing = null }) { Text("Перевернуть", color = Palette.Green) } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Отмена") } },
+            title = { Text(stringResource(R.string.flip_q)) },
+            text = { Text(stringResource(R.string.flip_hint)) },
+            confirmButton = { TextButton(onClick = { controller.flipScreen(); editing = null }) { Text(stringResource(R.string.flip), color = Palette.Green) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) } },
         )
         Edit.PRAYER_METHOD -> PrayerMethodDialog(
             settings.prayerMethod ?: PrayerMethods.DEFAULT,
@@ -296,11 +301,12 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
 private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, LOCATION, PRAYER_METHOD, ASR }
 
 /** «сегодня в 14:02» / «18.12 в 09:30». */
+@Composable
 private fun syncedText(ms: Long): String {
     val zone = java.time.ZoneId.systemDefault()
     val t = java.time.Instant.ofEpochMilli(ms).atZone(zone)
     val time = java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(t)
-    return if (t.toLocalDate() == java.time.LocalDate.now(zone)) "сегодня $time"
+    return if (t.toLocalDate() == java.time.LocalDate.now(zone)) stringResource(R.string.today_at, time)
     else java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy HH:mm").format(t)
 }
 
@@ -315,34 +321,34 @@ private fun ReminderDialog(r: RingMessage.Capabilities, onDismiss: () -> Unit, o
     val ok = !on || (hhmm.matches(from) && hhmm.matches(to))
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Напоминание о зикре") },
+        title = { Text(stringResource(R.string.reminder_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Напоминать", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.reminder_on), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Switch(checked = on, onCheckedChange = { on = it }, colors = SwitchDefaults.colors(checkedTrackColor = Palette.Green))
                 }
                 if (on) {
-                    Text("Как часто", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                    Text(stringResource(R.string.reminder_how_often), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                     androidx.compose.foundation.layout.FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         listOf(30, 60, 90, 120, 180, 240).forEach { m ->
-                            Pill(if (m % 60 == 0) "${m / 60} ч" else "$m мин", minutes == m) { minutes = m }
+                            Pill(if (m % 60 == 0) stringResource(R.string.hours_short, m / 60) else stringResource(R.string.minutes_short, m), minutes == m) { minutes = m }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.weight(1f)) { Field("С", from, { from = it.take(5) }, placeholder = "08:00") }
-                        Box(Modifier.weight(1f)) { Field("До", to, { to = it.take(5) }, placeholder = "22:00") }
+                        Box(Modifier.weight(1f)) { Field(stringResource(R.string.from), from, { from = it.take(5) }, placeholder = "08:00") }
+                        Box(Modifier.weight(1f)) { Field(stringResource(R.string.to), to, { to = it.take(5) }, placeholder = "22:00") }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(if (on) minutes else 0, from, to) }, enabled = ok) { Text("Сохранить", color = Palette.Green) }
+            TextButton(onClick = { onSave(if (on) minutes else 0, from, to) }, enabled = ok) { Text(stringResource(R.string.save), color = Palette.Green) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         containerColor = Palette.Surface,
     )
 }
@@ -353,19 +359,19 @@ private fun ScreenOffDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) 
     var value by remember { mutableIntStateOf(current ?: 10) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Экран кольца гаснет через") },
+        title = { Text(stringResource(R.string.screen_off_title)) },
         text = {
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 (listOf(5, 10, 15, 20, 30) + listOfNotNull(current)).distinct().sorted().forEach { s ->
-                    Pill("$s с", value == s) { value = s }
+                    Pill(stringResource(R.string.seconds_short, s), value == s) { value = s }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(value) }) { Text("Сохранить", color = Palette.Green) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        confirmButton = { TextButton(onClick = { onSave(value) }) { Text(stringResource(R.string.save), color = Palette.Green) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         containerColor = Palette.Surface,
     )
 }
@@ -378,7 +384,7 @@ private fun GoalDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) -> Un
     val ok = value != null && value in 1..99_999
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Цель на кольце") },
+        title = { Text(stringResource(R.string.ring_goal_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 androidx.compose.foundation.layout.FlowRow(
@@ -388,14 +394,14 @@ private fun GoalDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) -> Un
                     listOf(33, 100, 1000, 10000).forEach { n -> Pill("$n", text == "$n") { text = "$n" } }
                 }
                 Field(
-                    "Своё число", text, { v -> text = v.filter(Char::isDigit).take(5) },
+                    stringResource(R.string.mem_own_number), text, { v -> text = v.filter(Char::isDigit).take(5) },
                     keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                    error = if (text.isNotEmpty() && !ok) "От 1 до 99999" else null,
+                    error = if (text.isNotEmpty() && !ok) stringResource(R.string.range_goal) else null,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { value?.let(onSave) }, enabled = ok) { Text("Сохранить", color = Palette.Green) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        confirmButton = { TextButton(onClick = { value?.let(onSave) }, enabled = ok) { Text(stringResource(R.string.save), color = Palette.Green) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         containerColor = Palette.Surface,
     )
 }
@@ -421,19 +427,15 @@ internal fun SettingRow(title: String, value: String?, onClick: (() -> Unit)? = 
     }
 }
 
+@Composable
 private fun reminderText(r: RingMessage.Capabilities): String? {
     val m = r.zikrReminderMinutes ?: return null
-    if (m == 0) return "выключено"
-    val every = if (m % 60 == 0) "${m / 60} ч" else "$m мин"
+    if (m == 0) return stringResource(R.string.off)
+    val every = if (m % 60 == 0) stringResource(R.string.hours_short, m / 60) else stringResource(R.string.minutes_short, m)
     val window = if (r.zikrReminderFrom != null && r.zikrReminderTo != null) ", ${r.zikrReminderFrom}–${r.zikrReminderTo}" else ""
     return every + window
 }
 
-/** Языки кольца по индексу (из iQIBLA Life). */
-private val RING_LANGUAGES = listOf(
-    "арабский", "английский", "французский", "урду", "турецкий", "китайский", "индонезийский",
-    "хинди", "персидский", "немецкий", "тайский", "русский", "малайский",
-)
 
 @Composable
 private fun SearchSheet(app: TasbihApp, onClose: () -> Unit) {
@@ -453,7 +455,7 @@ private fun SearchSheet(app: TasbihApp, onClose: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Surface,
     ) {
-        SheetHeader("Найти кольцо", onClose)
+        SheetHeader(stringResource(R.string.ring_find), onClose)
         LazyColumn(
             Modifier.navigationBarsPadding(),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -461,21 +463,21 @@ private fun SearchSheet(app: TasbihApp, onClose: () -> Unit) {
         ) {
             item {
                 Text(
-                    if (scanning) "Ищем… Нажмите на кольцо, чтобы оно проснулось." else "Поиск остановлен.",
+                    stringResource(if (scanning) R.string.scan_searching else R.string.scan_stopped),
                     style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                 )
                 if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp), color = Palette.Green)
                 error?.let { Text(it, color = Palette.Danger) }
             }
             items(shown, key = { it.address }) { d ->
-                DashedOption(d.name ?: "", "сигнал ${d.rssi} dBm", Icons.Rounded.Bluetooth) {
+                DashedOption(d.name ?: "", stringResource(R.string.scan_signal, d.rssi), Icons.Rounded.Bluetooth) {
                     app.controller.connect(d.address, d.name)
                     onClose()
                 }
             }
             if (!scanning) {
                 item {
-                    DashedOption("Искать снова", null, Icons.Rounded.BluetoothSearching) { scanner.start() }
+                    DashedOption(stringResource(R.string.scan_again), null, Icons.Rounded.BluetoothSearching) { scanner.start() }
                 }
             }
             item { HorizontalDivider(color = Palette.Line) }

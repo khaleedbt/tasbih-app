@@ -33,11 +33,11 @@ class ZikrNotifier(private val context: Context) {
             // Последний зикр закрывает Finished — без двойного уведомления.
             is SessionEvent.ItemCompleted -> {
                 val next = e.nextTitle ?: return
-                "Готово: ${e.title}" to "Дальше: $next"
+                context.getString(R.string.notif_item_done, e.title) to context.getString(R.string.notif_next, next)
             }
             is SessionEvent.Finished ->
-                if (e.kind == app.tasbih.data.SessionKind.MEMORIZE) "Заучивание: все повторения" to e.title
-                else "Цель выполнена" to e.title
+                if (e.kind == app.tasbih.data.SessionKind.MEMORIZE) context.getString(R.string.notif_memorize_done) to e.title
+                else context.getString(R.string.notif_goal_done) to e.title
             else -> return
         }
         if (!canNotify()) return
@@ -63,8 +63,8 @@ class ZikrNotifier(private val context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (nm.getNotificationChannel(CHANNEL) != null) return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Цель зикра", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Когда набрано нужное число повторений"
+            NotificationChannel(CHANNEL, context.getString(R.string.notif_goal_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = context.getString(R.string.notif_goal_channel_desc)
             },
         )
     }

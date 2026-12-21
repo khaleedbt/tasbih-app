@@ -2,6 +2,9 @@
 
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import app.tasbih.cloud.SharedKind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,7 +73,7 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         var entering by remember { mutableStateOf(false) }
-        ScreenHeader("Поминания", nav::back, action = { EnterCodeButton { entering = true } })
+        ScreenHeader(stringResource(R.string.home_sequences), nav::back, action = { EnterCodeButton { entering = true } })
         if (entering) EnterCodeDialog(app, nav) { entering = false }
         LazyColumn(
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp, top = 8.dp),
@@ -79,7 +82,7 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
             if (sequences.isEmpty()) {
                 item {
                     Text(
-                        "Пока нет поминаний. Нажмите «+», чтобы собрать зикры по порядку.",
+                        stringResource(R.string.seq_empty_list),
                         style = MaterialTheme.typography.bodyLarge, color = Palette.Muted,
                     )
                 }
@@ -90,7 +93,7 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
                         Column(Modifier.weight(1f)) {
                             Text(s.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                if (s.steps.isEmpty()) "Пусто" else "${s.steps.size} ${plural(s.steps.size, "зикр", "зикра", "зикров")} · ${s.total} повторений",
+                                if (s.steps.isEmpty()) stringResource(R.string.empty) else stringResource(R.string.seq_summary, pluralStringResource(R.plurals.n_zikrs, s.steps.size, s.steps.size), pluralStringResource(R.plurals.n_repetitions, s.total, s.total)),
                                 style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -104,7 +107,7 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
             }
         }
     }
-        AddFab("Новое поминание") { nav.go(Route.SequenceEdit(null)) }
+        AddFab(stringResource(R.string.seq_new)) { nav.go(Route.SequenceEdit(null)) }
     }
 }
 
@@ -148,9 +151,9 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     Column(Modifier.fillMaxSize().imePadding()) {
         var sharing by remember { mutableStateOf(false) }
         ScreenHeader(
-            if (id == null) "Новое поминание" else "Поминание", nav::back,
+            stringResource(if (id == null) R.string.seq_new else R.string.sequence), nav::back,
             action = if (id != null) ({
-                IconButton(onClick = { sharing = true }) { Icon(Icons.Rounded.Share, "Поделиться", tint = Palette.Ink) }
+                IconButton(onClick = { sharing = true }) { Icon(Icons.Rounded.Share, stringResource(R.string.share), tint = Palette.Ink) }
             }) else null,
         )
         if (sharing && id != null) {
@@ -161,10 +164,10 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Field("Название", name, { name = it }, placeholder = "Например, Утреннее поминание") }
+            item { Field(stringResource(R.string.title), name, { name = it }, placeholder = stringResource(R.string.seq_name_hint)) }
             item {
                 Text(
-                    if (visible.isEmpty()) "Добавьте зикры" else "${visible.size} ${plural(visible.size, "шаг", "шага", "шагов")} · всего $total",
+                    if (visible.isEmpty()) stringResource(R.string.seq_add_zikrs) else pluralStringResource(R.plurals.n_steps, visible.size, visible.size) + stringResource(R.string.seq_total, total),
                     style = MaterialTheme.typography.bodyLarge, color = Palette.Muted, modifier = Modifier.padding(top = 8.dp),
                 )
             }
@@ -183,18 +186,18 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
                 )
             }
             item {
-                DashedOption("Добавить зикр", null, Icons.Rounded.Add) { picking = true }
+                DashedOption(stringResource(R.string.seq_add_zikr), null, Icons.Rounded.Add) { picking = true }
             }
             if (id != null) {
                 item {
                     TextButton(onClick = { confirmDelete = true }) {
-                        Text("Удалить поминание", color = Palette.Danger, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.seq_delete), color = Palette.Danger, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
         PrimaryButton(
-            "Сохранить", Modifier.fillMaxWidth().padding(24.dp), enabled = loaded && name.isNotBlank() && stepsOk,
+            stringResource(R.string.save), Modifier.fillMaxWidth().padding(24.dp), enabled = loaded && name.isNotBlank() && stepsOk,
         ) {
             scope.launch {
                 app.repository.saveSequence(id, name.trim(), visible.map { it.zikrId to it.target.toIntOrNull() })
@@ -206,13 +209,13 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     if (picking) {
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = { picking = false }, sheetState = sheet, containerColor = Palette.Surface) {
-            SheetHeader("Добавить зикр") { picking = false }
+            SheetHeader(stringResource(R.string.seq_add_zikr)) { picking = false }
             LazyColumn(
                 Modifier.navigationBarsPadding(),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (zikrs.isEmpty()) item { Text("Сначала создайте зикр в разделе «Мои зикры».", color = Palette.Muted) }
+                if (zikrs.isEmpty()) item { Text(stringResource(R.string.seq_need_zikr_first), color = Palette.Muted) }
                 items(zikrs, key = { it.id }) { z ->
                     DashedOption(z.label, listOfNotNull(z.text.takeIf { z.transliteration != null }, "×${z.defaultTarget}").joinToString(" · "), Icons.AutoMirrored.Rounded.MenuBook) {
                         setSteps(steps + DraftStep(z.id, ""))
@@ -226,15 +229,15 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     if (confirmDelete && id != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Удалить «$name»?") },
-            text = { Text("Сами зикры и история занятий останутся.") },
+            title = { Text(stringResource(R.string.delete_named_q, name)) },
+            text = { Text(stringResource(R.string.seq_delete_hint)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     scope.launch { app.repository.deleteSequence(id); nav.back() }
-                }) { Text("Удалить", color = Palette.Danger) }
+                }) { Text(stringResource(R.string.delete), color = Palette.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -258,15 +261,15 @@ private fun StepRow(
                 ScrollingLine(zikr.text, MaterialTheme.typography.titleMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
                 zikr.transliteration?.let { ScrollingLine(it, MaterialTheme.typography.bodyMedium, color = Palette.Muted) }
             }
-            IconButton(onClick = onUp, enabled = canUp) { Icon(Icons.Rounded.KeyboardArrowUp, "Выше") }
-            IconButton(onClick = onDown, enabled = canDown) { Icon(Icons.Rounded.KeyboardArrowDown, "Ниже") }
-            IconButton(onClick = onRemove) { Icon(Icons.Rounded.Close, "Убрать", tint = Palette.Muted) }
+            IconButton(onClick = onUp, enabled = canUp) { Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.move_up)) }
+            IconButton(onClick = onDown, enabled = canDown) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.move_down)) }
+            IconButton(onClick = onRemove) { Icon(Icons.Rounded.Close, stringResource(R.string.remove), tint = Palette.Muted) }
         }
         Spacer(Modifier.height(6.dp))
         Field(
-            "Сколько раз (по умолчанию ${zikr.defaultTarget})", target, onTarget,
+            stringResource(R.string.how_many_times_default, zikr.defaultTarget), target, onTarget,
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
-            error = target.takeIf { it.isNotEmpty() }?.toIntOrNull()?.takeIf { it !in 1..MAX_TARGET }?.let { "От 1 до $MAX_TARGET" },
+            error = target.takeIf { it.isNotEmpty() }?.toIntOrNull()?.takeIf { it !in 1..MAX_TARGET }?.let { stringResource(R.string.range_1_to, MAX_TARGET) },
         )
     }
 }

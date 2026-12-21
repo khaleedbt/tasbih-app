@@ -1,5 +1,12 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,12 +57,14 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private enum class DayMetric(val title: String) { ZIKR("Зикры"), RING("Кольцо"), MEMORIZE("Заучивание") }
+private enum class DayMetric(val title: Int) { ZIKR(R.string.metric_zikrs), RING(R.string.ring), MEMORIZE(R.string.home_memorize) }
 
 /** Недельная статистика: итоги, по дням, по заданиям, по зикрам, по заучиванию. Считает сервер. */
 @Composable
 fun StatsScreen(app: TasbihApp, nav: Navigator) {
     val account by app.cloud.account.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val res = LocalResources.current
     val scope = rememberCoroutineScope()
     val thisWeek = remember { LocalDate.now().with(DayOfWeek.MONDAY) }
     var weekStart by rememberSaveable { mutableStateOf(thisWeek.toString()) }
@@ -76,17 +85,17 @@ fun StatsScreen(app: TasbihApp, nav: Navigator) {
         } catch (e: CloudException) {
             error = e.message
         } catch (e: org.json.JSONException) {
-            error = "Непонятный ответ сервера"
+            error = res.getString(R.string.server_bad_response)
         } finally {
             loading = false
         }
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Статистика", nav::back)
+        ScreenHeader(stringResource(R.string.home_stats), nav::back)
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { weekStart = week.minusWeeks(1).toString(); stats = null }) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Прошлая неделя", tint = Palette.Green)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.prev_week), tint = Palette.Green)
             }
             Text(
                 weekTitle(week, thisWeek),
@@ -95,7 +104,7 @@ fun StatsScreen(app: TasbihApp, nav: Navigator) {
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = { weekStart = week.plusWeeks(1).toString(); stats = null }, enabled = week < thisWeek) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Следующая неделя",
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next_week),
                     tint = if (week < thisWeek) Palette.Green else Palette.Line)
             }
         }
@@ -108,12 +117,11 @@ fun StatsScreen(app: TasbihApp, nav: Navigator) {
             when {
                 !account.loggedIn -> {
                     Text(
-                        "Статистику считает сервер по вашим зикрам, заучиванию и нажатиям на кольце. " +
-                            "Для этого нужен аккаунт — можно без регистрации.",
+                        stringResource(R.string.stats_need_account),
                         style = MaterialTheme.typography.bodyLarge, color = Palette.Muted,
                     )
                     error?.let { Text(it, color = Palette.Danger) }
-                    PrimaryButton("Начать без регистрации", Modifier.fillMaxWidth(), enabled = !loading) {
+                    PrimaryButton(stringResource(R.string.start_without_signup), Modifier.fillMaxWidth(), enabled = !loading) {
                         loading = true
                         scope.launch {
                             try { app.cloud.loginGuest() } catch (e: CloudException) { error = e.message } finally { loading = false }
@@ -124,8 +132,8 @@ fun StatsScreen(app: TasbihApp, nav: Navigator) {
                     CircularProgressIndicator(color = Palette.Green)
                 }
                 s == null -> {
-                    Text(error ?: "Нет данных", color = if (error != null) Palette.Danger else Palette.Muted)
-                    SecondaryButton("Повторить", Modifier.fillMaxWidth()) { reload++ }
+                    Text(error ?: stringResource(R.string.no_data), color = if (error != null) Palette.Danger else Palette.Muted)
+                    SecondaryButton(stringResource(R.string.retry), Modifier.fillMaxWidth()) { reload++ }
                 }
                 else -> StatsContent(s, metric) { metric = it }
             }
@@ -137,25 +145,25 @@ fun StatsScreen(app: TasbihApp, nav: Navigator) {
 private fun StatsContent(s: WeeklyStats, metric: DayMetric, onMetric: (DayMetric) -> Unit) {
     val t = s.totals
     if (s.isEmpty) {
-        Text("За эту неделю занятий не было.", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+        Text(stringResource(R.string.stats_empty_week), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
         return
     }
 
     // Итоги.
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BigNumber("зикров", t.zikrCount, change(t.zikrCount, s.previous.zikrCount), Modifier.weight(1f))
-        BigNumber("на кольце", t.ringTaps, change(t.ringTaps, s.previous.ringTaps), Modifier.weight(1f))
+        BigNumber(stringResource(R.string.stats_zikrs_label), t.zikrCount, change(t.zikrCount, s.previous.zikrCount), Modifier.weight(1f))
+        BigNumber(stringResource(R.string.stats_ring_label), t.ringTaps, change(t.ringTaps, s.previous.ringTaps), Modifier.weight(1f))
     }
     OutlineCard {
-        SettingRow("Занятий", "${t.sessions}" + if (t.completedSessions > 0) " · завершено ${t.completedSessions}" else "")
-        SettingRow("Активных дней", "${t.activeDays} из 7")
-        if (t.memorizeRepetitions > 0) SettingRow("Повторений заучивания", "${t.memorizeRepetitions}")
+        SettingRow(stringResource(R.string.stats_sessions), "${t.sessions}" + if (t.completedSessions > 0) stringResource(R.string.stats_completed, t.completedSessions) else "")
+        SettingRow(stringResource(R.string.stats_active_days), stringResource(R.string.step_of, t.activeDays, 7))
+        if (t.memorizeRepetitions > 0) SettingRow(stringResource(R.string.stats_memorize_reps), "${t.memorizeRepetitions}")
     }
 
     // По дням.
-    Text("По дням", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.stats_by_day), style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        DayMetric.entries.forEach { m -> Pill(m.title, metric == m, Modifier.weight(1f), horizontalPadding = 0.dp) { onMetric(m) } }
+        DayMetric.entries.forEach { m -> Pill(stringResource(m.title), metric == m, Modifier.weight(1f), horizontalPadding = 0.dp) { onMetric(m) } }
     }
     val values = s.days.map {
         when (metric) {
@@ -168,12 +176,12 @@ private fun StatsContent(s: WeeklyStats, metric: DayMetric, onMetric: (DayMetric
 
     // По заданиям.
     if (s.tasks.isNotEmpty()) {
-        Text("По заданиям", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.stats_by_task), style = MaterialTheme.typography.titleMedium)
         OutlineCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 s.tasks.forEach { r ->
-                    StatRow(r.title, r.count, "${r.sessions} ${plural(r.sessions, "раз", "раза", "раз")}" +
-                        if (r.completed in 1 until r.sessions) " · до конца ${r.completed}" else "")
+                    StatRow(r.title, r.count, pluralStringResource(R.plurals.n_times, r.sessions, r.sessions) +
+                        if (r.completed in 1 until r.sessions) stringResource(R.string.stats_to_end, r.completed) else "")
                 }
             }
         }
@@ -181,7 +189,7 @@ private fun StatsContent(s: WeeklyStats, metric: DayMetric, onMetric: (DayMetric
 
     // По зикрам.
     if (s.zikrs.isNotEmpty()) {
-        Text("По зикрам", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.stats_by_zikr), style = MaterialTheme.typography.titleMedium)
         OutlineCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 s.zikrs.forEach { r -> StatRow(r.title, r.count, null) }
@@ -191,7 +199,7 @@ private fun StatsContent(s: WeeklyStats, metric: DayMetric, onMetric: (DayMetric
 
     // По заучиванию.
     if (s.memorize.isNotEmpty()) {
-        Text("По заучиванию", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.stats_by_memorize), style = MaterialTheme.typography.titleMedium)
         OutlineCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 s.memorize.forEach { m ->
@@ -199,8 +207,8 @@ private fun StatsContent(s: WeeklyStats, metric: DayMetric, onMetric: (DayMetric
                         m.title, m.repetitions,
                         listOfNotNull(
                             m.reference,
-                            "${m.sessions} ${plural(m.sessions, "занятие", "занятия", "занятий")}",
-                            m.ayahs.takeIf { it > 0 }?.let { "$it ${plural(it, "аят", "аята", "аятов")}" },
+                            pluralStringResource(R.plurals.n_sessions, m.sessions, m.sessions),
+                            m.ayahs.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.n_ayahs, it, it) },
                         ).joinToString(" · "),
                     )
                 }
@@ -249,7 +257,7 @@ private fun DayBars(values: List<Int>) {
                         )
                     }
                     Text(
-                        listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")[i],
+                        stringArrayResource(R.array.weekdays_short)[i],
                         style = MaterialTheme.typography.labelMedium,
                         color = if (i == today) Palette.Green else Palette.Muted,
                         modifier = Modifier.padding(top = 4.dp),
@@ -260,34 +268,40 @@ private fun DayBars(values: List<Int>) {
     }
 }
 
-private val RU = Locale.forLanguageTag("ru")
+@Composable
+private fun locale(): Locale = LocalConfiguration.current.locales[0]
 
+@Composable
 private fun weekTitle(start: LocalDate, thisWeek: LocalDate): String {
+    val loc = locale()
     val end = start.plusDays(6)
-    val range = if (start.month == end.month) "${start.dayOfMonth}–${end.dayOfMonth} ${DateTimeFormatter.ofPattern("MMMM", RU).format(end)}"
-    else "${DateTimeFormatter.ofPattern("d MMMM", RU).format(start)} – ${DateTimeFormatter.ofPattern("d MMMM", RU).format(end)}"
+    val range = if (start.month == end.month) "${start.dayOfMonth}–${end.dayOfMonth} ${DateTimeFormatter.ofPattern("MMMM", loc).format(end)}"
+    else "${DateTimeFormatter.ofPattern("d MMMM", loc).format(start)} – ${DateTimeFormatter.ofPattern("d MMMM", loc).format(end)}"
     return when (start) {
-        thisWeek -> "Эта неделя · $range"
-        thisWeek.minusWeeks(1) -> "Прошлая неделя · $range"
+        thisWeek -> stringResource(R.string.this_week, range)
+        thisWeek.minusWeeks(1) -> stringResource(R.string.last_week, range)
         else -> range
     }
 }
 
 /** «+12% к прошлой неделе»; null — сравнивать не с чем. */
+@Composable
 private fun change(now: Int, before: Int): String? {
     if (before == 0) return null
     val pct = Math.round((now - before) * 100.0 / before).toInt()
     return when {
-        pct > 0 -> "+$pct% к прошлой"
-        pct < 0 -> "$pct% к прошлой"
-        else -> "как на прошлой"
+        pct > 0 -> stringResource(R.string.change_up, pct)
+        pct < 0 -> stringResource(R.string.change_down, pct)
+        else -> stringResource(R.string.change_same)
     }
 }
 
-private fun grouped(n: Int) = String.format(RU, "%,d", n).replace(',', ' ').replace(' ', ' ')
+@Composable
+private fun grouped(n: Int) = String.format(locale(), "%,d", n)
 
+@Composable
 private fun short(n: Int) = when {
-    n >= 10_000 -> "${n / 1000}к"
-    n >= 1_000 -> String.format(RU, "%.1fк", n / 1000.0).replace(".0к", "к")
+    n >= 10_000 -> stringResource(R.string.thousands_short, "${n / 1000}")
+    n >= 1_000 -> stringResource(R.string.thousands_short, String.format(locale(), "%.1f", n / 1000.0).removeSuffix(".0").removeSuffix(",0"))
     else -> "$n"
 }

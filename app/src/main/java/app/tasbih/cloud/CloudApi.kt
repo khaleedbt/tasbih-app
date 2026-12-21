@@ -1,5 +1,7 @@
 package app.tasbih.cloud
 
+import app.tasbih.R
+import android.content.res.Resources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -11,8 +13,11 @@ import java.net.URL
 /** Ошибка сервера: [code] — HTTP-код, 0 — нет связи. */
 class CloudException(val code: Int, message: String) : IOException(message)
 
-/** HTTP-клиент Tasbih API. Без сторонних библиотек: HttpURLConnection и org.json. */
-class CloudApi(private val baseUrl: String, private val token: String? = null) {
+/**
+ * HTTP-клиент Tasbih API. Без сторонних библиотек: HttpURLConnection и org.json.
+ * [res] — тексты своих ошибок и язык для сервера (Accept-Language).
+ */
+class CloudApi(private val res: Resources, private val baseUrl: String, private val token: String? = null) {
 
     suspend fun register(username: String, password: String): JSONObject =
         call("POST", "/auth/register", JSONObject().put("username", username).put("password", password)) as JSONObject
@@ -48,13 +53,14 @@ class CloudApi(private val baseUrl: String, private val token: String? = null) {
         val conn = try {
             URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         } catch (e: Exception) {
-            throw CloudException(0, "Неверный адрес сервера")
+            throw CloudException(0, res.getString(R.string.err_bad_server_url))
         }
         try {
             conn.requestMethod = method
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
             conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Accept-Language", res.configuration.locales[0].toLanguageTag())
             token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
             if (body != null || method == "POST") {
                 conn.doOutput = true
@@ -72,7 +78,7 @@ class CloudApi(private val baseUrl: String, private val token: String? = null) {
         } catch (e: CloudException) {
             throw e
         } catch (e: IOException) {
-            throw CloudException(0, "Нет связи с сервером")
+            throw CloudException(0, res.getString(R.string.err_no_connection))
         } finally {
             conn.disconnect()
         }
@@ -86,6 +92,6 @@ class CloudApi(private val baseUrl: String, private val token: String? = null) {
             is JSONArray -> detail.objects().joinToString("; ") { it.optString("msg") }
             else -> null
         }
-        return text?.takeIf { it.isNotBlank() } ?: "Ошибка сервера ($code)"
+        return text?.takeIf { it.isNotBlank() } ?: res.getString(R.string.err_server_code, code)
     }
 }

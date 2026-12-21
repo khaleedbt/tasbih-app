@@ -1,5 +1,8 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,7 +48,7 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("История", nav::back)
+        ScreenHeader(stringResource(R.string.home_history), nav::back)
         LazyColumn(
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -54,7 +57,7 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
                 RingTapsCard(ringDays, ringExpanded) { ringExpanded = !ringExpanded }
             }
             if (sessions.isEmpty()) {
-                item { Text("Здесь появятся ваши занятия.", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted) }
+                item { Text(stringResource(R.string.hist_empty), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted) }
             }
             items(sessions.sortedByDescending { it.updatedAt }, key = { it.id }) { s ->
                 val open = expanded == s.id
@@ -62,7 +65,7 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                (if (s.kind == SessionKind.MEMORIZE) "Заучивание: " else "") + s.title,
+                                if (s.kind == SessionKind.MEMORIZE) stringResource(R.string.hist_memorize_prefix, s.title) else s.title,
                                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                             Text(fmt.format(Date(s.startedAt)), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
@@ -86,14 +89,14 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             when {
-                                s.isOpen -> TextButton(onClick = { nav.go(Route.Session) }) { Text("Открыть", color = Palette.Green) }
+                                s.isOpen -> TextButton(onClick = { nav.go(Route.Session) }) { Text(stringResource(R.string.open), color = Palette.Green) }
                                 s.status == SessionStatus.STOPPED && s.currentIndex < s.items.size ->
                                     TextButton(onClick = { app.sessions.resumeFromHistory(s.id); nav.go(Route.Session) }) {
-                                        Text("Продолжить", color = Palette.Green)
+                                        Text(stringResource(R.string.continue_), color = Palette.Green)
                                     }
                             }
                             if (!s.isOpen) {
-                                TextButton(onClick = { deleting = s }) { Text("Удалить", color = Palette.Danger) }
+                                TextButton(onClick = { deleting = s }) { Text(stringResource(R.string.delete), color = Palette.Danger) }
                             }
                         }
                     }
@@ -105,14 +108,14 @@ fun HistoryScreen(app: TasbihApp, nav: Navigator) {
     deleting?.let { s ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Удалить запись?") },
-            text = { Text("«${s.title}» от ${fmt.format(Date(s.startedAt))}. Это удалит запись только в приложении, не на кольце.") },
+            title = { Text(stringResource(R.string.hist_delete_q)) },
+            text = { Text(stringResource(R.string.hist_delete_hint, s.title, fmt.format(Date(s.startedAt)))) },
             confirmButton = {
                 TextButton(onClick = { deleting = null; scope.launch { app.repository.deleteSession(s.id) } }) {
-                    Text("Удалить", color = Palette.Danger)
+                    Text(stringResource(R.string.delete), color = Palette.Danger)
                 }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -126,15 +129,15 @@ private fun RingTapsCard(days: List<RingDayEntity>, expanded: Boolean, onClick: 
     OutlineCard(selected = false, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Нажатия на кольце", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.hist_ring_taps), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (days.isEmpty()) "запись начнётся при подключении кольца" else "все нажатия, не только в зикре",
+                    stringResource(if (days.isEmpty()) R.string.hist_ring_wait else R.string.hist_ring_all),
                     style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("$todayTaps", style = MaterialTheme.typography.titleMedium, color = Palette.Green)
-                Text("сегодня", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                Text(stringResource(R.string.today_lower), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             }
         }
         if (expanded && counted.isNotEmpty()) {
@@ -143,7 +146,7 @@ private fun RingTapsCard(days: List<RingDayEntity>, expanded: Boolean, onClick: 
                 Row {
                     Text(dayText(d.day), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Text(
-                        "${d.taps}" + if (d.offlineTaps > 0) "  (без связи ${d.offlineTaps})" else "",
+                        "${d.taps}" + if (d.offlineTaps > 0) stringResource(R.string.hist_offline, d.offlineTaps) else "",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -151,7 +154,7 @@ private fun RingTapsCard(days: List<RingDayEntity>, expanded: Boolean, onClick: 
             if (counted.size > 1) {
                 Spacer(Modifier.height(4.dp))
                 Row {
-                    Text("Всего", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.total), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.weight(1f))
                     Text("${counted.sumOf { it.taps.toLong() }}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                 }
             }
@@ -159,22 +162,27 @@ private fun RingTapsCard(days: List<RingDayEntity>, expanded: Boolean, onClick: 
     }
 }
 
-private fun dayText(day: String): String = runCatching {
-    val d = java.time.LocalDate.parse(day)
+@Composable
+private fun dayText(day: String): String {
+    val d = runCatching { java.time.LocalDate.parse(day) }.getOrNull() ?: return day
     val today = java.time.LocalDate.now()
-    when (d) {
-        today -> "Сегодня"
-        today.minusDays(1) -> "Вчера"
-        else -> d.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.forLanguageTag("ru")))
+    val locale = LocalConfiguration.current.locales[0]
+    return when (d) {
+        today -> stringResource(R.string.today)
+        today.minusDays(1) -> stringResource(R.string.yesterday)
+        else -> d.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", locale))
     }
-}.getOrDefault(day)
-
-private fun statusText(s: SessionStatus) = when (s) {
-    SessionStatus.ACTIVE -> "идёт"
-    SessionStatus.PAUSED -> "пауза"
-    SessionStatus.COMPLETED -> "завершено"
-    SessionStatus.STOPPED -> "не закончено"
 }
+
+@Composable
+private fun statusText(s: SessionStatus) = stringResource(
+    when (s) {
+        SessionStatus.ACTIVE -> R.string.status_active
+        SessionStatus.PAUSED -> R.string.status_paused
+        SessionStatus.COMPLETED -> R.string.status_completed
+        SessionStatus.STOPPED -> R.string.status_stopped
+    },
+)
 
 private fun statusColor(s: SessionStatus) = when (s) {
     SessionStatus.COMPLETED -> Palette.Green

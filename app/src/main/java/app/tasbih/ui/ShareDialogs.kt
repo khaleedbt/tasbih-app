@@ -1,5 +1,8 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -47,19 +51,20 @@ import kotlinx.coroutines.launch
 @Composable
 fun ShareCodeDialog(app: TasbihApp, kind: SharedKind, id: String, name: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val res = LocalResources.current
     var code by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(id) {
         try { code = app.cloud.shareCode(kind, id) } catch (e: CloudException) { error = e.message }
     }
-    val what = if (kind == SharedKind.SEQUENCE) "поминание" else "зикр"
+    val seq = kind == SharedKind.SEQUENCE
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Поделиться") },
+        title = { Text(stringResource(R.string.share)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Код на $what «$name»:", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(if (seq) R.string.share_code_for_sequence else R.string.share_code_for_zikr, name), style = MaterialTheme.typography.bodyMedium)
                 Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
                     when {
                         code != null -> Text(
@@ -72,31 +77,31 @@ fun ShareCodeDialog(app: TasbihApp, kind: SharedKind, id: String, name: String, 
                     }
                 }
                 Text(
-                    "Друг открывает Tasbih → «Поминания» или «Мои зикры» → «Ввести код».",
+                    stringResource(R.string.share_how_friend),
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                 )
                 code?.let { c ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SecondaryButton("Скопировать", Modifier.weight(1f)) { copy(context, c) }
-                        PrimaryButton("Отправить", Modifier.weight(1f)) {
+                        SecondaryButton(stringResource(R.string.copy), Modifier.weight(1f)) { copy(context, c) }
+                        PrimaryButton(stringResource(R.string.send), Modifier.weight(1f)) {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(
                                 Intent.EXTRA_TEXT,
-                                "$what «$name» в Tasbih. Код: ${SharedPreview.pretty(c)}".replaceFirstChar { it.uppercase() },
+                                res.getString(if (seq) R.string.share_text_sequence else R.string.share_text_zikr, name, SharedPreview.pretty(c)),
                             )
-                            context.startActivity(Intent.createChooser(send, "Отправить код"))
+                            context.startActivity(Intent.createChooser(send, res.getString(R.string.send_code)))
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Готово") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
     )
 }
 
 private fun copy(context: Context, code: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("Код Tasbih", code))
-    Toast.makeText(context, "Код скопирован", Toast.LENGTH_SHORT).show()
+    cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_label_code), code))
+    Toast.makeText(context, R.string.code_copied, Toast.LENGTH_SHORT).show()
 }
 
 /** «Ввести код»: найти, показать, что это, и добавить. После добавления открывается добавленное. */
@@ -121,13 +126,13 @@ fun EnterCodeDialog(app: TasbihApp, nav: Navigator, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(preview?.let { if (it.kind == SharedKind.SEQUENCE) "Поминание" else "Зикр" } ?: "Ввести код") },
+        title = { Text(stringResource(preview?.let { if (it.kind == SharedKind.SEQUENCE) R.string.sequence else R.string.zikr } ?: R.string.enter_code)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val p = preview
                 if (p == null) {
                     Field(
-                        "Код из 7 знаков", input,
+                        stringResource(R.string.code_7_chars), input,
                         { v -> input = v.take(12); error = null },
                         placeholder = "K7M QX4P",
                         textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, letterSpacing = 2.sp),
@@ -138,10 +143,10 @@ fun EnterCodeDialog(app: TasbihApp, nav: Navigator, onDismiss: () -> Unit) {
                 } else {
                     Text(p.title, style = MaterialTheme.typography.titleLarge)
                     if (!p.author.startsWith("guest-")) {
-                        Text("от ${p.author}", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                        Text(stringResource(R.string.from_author, p.author), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                     }
                     if (p.kind == SharedKind.SEQUENCE) {
-                        Text("${p.items.size} ${plural(p.items.size, "зикр", "зикра", "зикров")}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                        Text(pluralStringResource(R.plurals.n_zikrs, p.items.size, p.items.size), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                     }
                     p.items.forEachIndexed { i, item ->
                         OutlineCard {
@@ -162,7 +167,7 @@ fun EnterCodeDialog(app: TasbihApp, nav: Navigator, onDismiss: () -> Unit) {
         confirmButton = {
             val p = preview
             if (p == null) {
-                TextButton(onClick = ::find, enabled = !busy && SharedPreview.isComplete(input)) { Text("Найти") }
+                TextButton(onClick = ::find, enabled = !busy && SharedPreview.isComplete(input)) { Text(stringResource(R.string.find)) }
             } else {
                 TextButton(enabled = !busy, onClick = {
                     busy = true; error = null
@@ -177,15 +182,15 @@ fun EnterCodeDialog(app: TasbihApp, nav: Navigator, onDismiss: () -> Unit) {
                             busy = false
                         }
                     }
-                }) { Text("Добавить") }
+                }) { Text(stringResource(R.string.add)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
 /** Кнопка в шапке списка: «Ввести код». */
 @Composable
 fun EnterCodeButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick) { Text("Ввести код", color = Palette.Green, style = MaterialTheme.typography.titleMedium) }
+    TextButton(onClick = onClick) { Text(stringResource(R.string.enter_code), color = Palette.Green, style = MaterialTheme.typography.titleMedium) }
 }

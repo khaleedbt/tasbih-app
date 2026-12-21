@@ -1,5 +1,7 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -77,18 +79,18 @@ fun BluetoothGate(onSimulator: (() -> Unit)? = null, content: @Composable () -> 
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Доступ к Bluetooth", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.headlineSmall)
         when {
             !granted -> {
                 Text(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                        "Чтобы найти кольцо и подключиться к нему, разрешите приложению «Устройства поблизости»."
+                        stringResource(R.string.perm_nearby)
                     else
-                        "До Android 12 поиск Bluetooth-устройств требует разрешения на геолокацию. Местоположение не используется и не сохраняется."
+                        stringResource(R.string.perm_location_old)
                 )
-                Button(onClick = { permLauncher.launch(requiredPermissions()) }) { Text("Дать разрешение") }
+                Button(onClick = { permLauncher.launch(requiredPermissions()) }) { Text(stringResource(R.string.perm_grant)) }
                 Text(
-                    "Если запрос не появляется, разрешение запрещено навсегда: откройте настройки приложения.",
+                    stringResource(R.string.perm_denied_forever),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Button(onClick = {
@@ -96,24 +98,24 @@ fun BluetoothGate(onSimulator: (() -> Unit)? = null, content: @Composable () -> 
                         Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                             .setData(android.net.Uri.fromParts("package", context.packageName, null))
                     )
-                }) { Text("Настройки приложения") }
+                }) { Text(stringResource(R.string.perm_app_settings)) }
             }
             !enabled -> {
-                Text("Bluetooth выключен.")
+                Text(stringResource(R.string.bt_off))
                 Button(onClick = { enableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }) {
-                    Text("Включить Bluetooth")
+                    Text(stringResource(R.string.bt_enable))
                 }
             }
             else -> {
-                Text("На этой версии Android для поиска BLE-устройств нужна включённая геолокация.")
+                Text(stringResource(R.string.perm_location_needed))
                 Button(onClick = {
                     context.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                }) { Text("Открыть настройки геолокации") }
+                }) { Text(stringResource(R.string.perm_location_settings)) }
             }
         }
         if (onSimulator != null) {
-            Text("Без кольца можно проверить интерфейс в режиме имитатора.", style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onSimulator) { Text("Режим имитатора") }
+            Text(stringResource(R.string.simulator_hint), style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onSimulator) { Text(stringResource(R.string.simulator_mode)) }
         }
     }
 }

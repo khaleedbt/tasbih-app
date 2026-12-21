@@ -1,5 +1,7 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.remember
 import app.tasbih.cloud.SharedKind
 import app.tasbih.data.zikrLabel
@@ -62,14 +64,14 @@ fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         var entering by remember { mutableStateOf(false) }
-        ScreenHeader("Мои зикры", nav::back, action = { EnterCodeButton { entering = true } })
+        ScreenHeader(stringResource(R.string.home_my_zikrs), nav::back, action = { EnterCodeButton { entering = true } })
         if (entering) EnterCodeDialog(app, nav) { entering = false }
         LazyColumn(
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (zikrs.isEmpty()) {
-                item { Text("Пока нет зикров. Нажмите «+», чтобы добавить.", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted) }
+                item { Text(stringResource(R.string.zikr_empty_list), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted) }
             }
             items(zikrs, key = { it.id }) { z ->
                 OutlineCard(onClick = { nav.go(Route.ZikrEdit(z.id)) }) {
@@ -81,7 +83,7 @@ fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
                                 Modifier.padding(vertical = 2.dp),
                             )
                             ScrollingLine(
-                                listOfNotNull(z.transliteration, "цель ${z.defaultTarget}").joinToString(" · "),
+                                listOfNotNull(z.transliteration, stringResource(R.string.zikr_target, z.defaultTarget)).joinToString(" · "),
                                 MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                             )
                         }
@@ -93,7 +95,7 @@ fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
             }
         }
     }
-    AddFab("Новый зикр") { nav.go(Route.ZikrEdit(null)) }
+    AddFab(stringResource(R.string.home_new_zikr)) { nav.go(Route.ZikrEdit(null)) }
     }
 }
 
@@ -123,9 +125,9 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     Column(Modifier.fillMaxSize().imePadding()) {
         var sharing by remember { mutableStateOf(false) }
         ScreenHeader(
-            if (id == null) "Новый зикр" else "Зикр", nav::back,
+            stringResource(if (id == null) R.string.home_new_zikr else R.string.zikr), nav::back,
             action = if (id != null) ({
-                IconButton(onClick = { sharing = true }) { Icon(Icons.Rounded.Share, "Поделиться", tint = Palette.Ink) }
+                IconButton(onClick = { sharing = true }) { Icon(Icons.Rounded.Share, stringResource(R.string.share), tint = Palette.Ink) }
             }) else null,
         )
         if (sharing && id != null) {
@@ -136,26 +138,26 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Field(
-                "Текст", text, { text = it }, placeholder = "سُبْحَانَ ٱللَّٰهِ", minLines = 3,
+                stringResource(R.string.zikr_text), text, { text = it }, placeholder = "سُبْحَانَ ٱللَّٰهِ", minLines = 3,
                 textStyle = TextStyle(fontSize = 26.sp, textDirection = TextDirection.Content, textAlign = TextAlign.Start, lineHeight = 40.sp),
             )
-            Field("Транскрипция (необязательно)", translit, { translit = it }, placeholder = "Subhānallāh")
-            Text("Сколько раз", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+            Field(stringResource(R.string.zikr_translit), translit, { translit = it }, placeholder = "Subhānallāh")
+            Text(stringResource(R.string.how_many_times), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(33, 100, 300, 1000).forEach { n -> Pill("$n", target == "$n") { target = "$n" } }
             }
             Field(
-                "Своё число", target, { v -> target = v.filter(Char::isDigit).take(6) },
+                stringResource(R.string.mem_own_number), target, { v -> target = v.filter(Char::isDigit).take(6) },
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
-                error = if (target.isNotEmpty() && !targetOk) "От 1 до $MAX_TARGET" else null,
+                error = if (target.isNotEmpty() && !targetOk) stringResource(R.string.range_1_to, MAX_TARGET) else null,
             )
             if (id != null) {
-                TextButton(onClick = { confirmDelete = true }) { Text("Удалить зикр", color = Palette.Danger, style = MaterialTheme.typography.labelLarge) }
+                TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.zikr_delete), color = Palette.Danger, style = MaterialTheme.typography.labelLarge) }
             }
             Spacer(Modifier.height(8.dp))
         }
         PrimaryButton(
-            "Сохранить", Modifier.fillMaxWidth().padding(24.dp), enabled = canSave && loaded,
+            stringResource(R.string.save), Modifier.fillMaxWidth().padding(24.dp), enabled = canSave && loaded,
         ) {
             scope.launch {
                 app.repository.saveZikr(id, text, translit, targetValue ?: DEFAULT_TARGET)
@@ -167,15 +169,15 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     if (confirmDelete && id != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Удалить зикр?") },
-            text = { Text("Зикр уберётся из всех поминаний. Прошлые занятия в истории останутся.") },
+            title = { Text(stringResource(R.string.zikr_delete_q)) },
+            text = { Text(stringResource(R.string.zikr_delete_hint)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     scope.launch { app.repository.deleteZikr(id); nav.back() }
-                }) { Text("Удалить", color = Palette.Danger) }
+                }) { Text(stringResource(R.string.delete), color = Palette.Danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

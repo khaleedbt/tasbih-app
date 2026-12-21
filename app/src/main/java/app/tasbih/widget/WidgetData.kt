@@ -18,12 +18,13 @@ import java.time.ZonedDateTime
 data class WidgetData(
     val connected: Boolean,
     val ringCount: Long?,
-    val battery: String?,
+    /** Ресурс строки заряда или null. */
+    val battery: Int?,
     val session: SessionLine?,
     val nextPrayer: PrayerLine?,
 ) {
     data class SessionLine(val title: String, val counted: Int, val target: Int)
-    data class PrayerLine(val name: String, val time: String)
+    data class PrayerLine(val name: Int, val time: String)
 
     companion object {
         fun from(link: LinkState, latest: LatestMessages, session: Session?, settings: DiagSettings): WidgetData {

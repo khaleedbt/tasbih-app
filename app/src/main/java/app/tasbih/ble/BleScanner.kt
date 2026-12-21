@@ -1,5 +1,6 @@
 package app.tasbih.ble
 
+import app.tasbih.R
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
@@ -25,7 +26,7 @@ data class ScannedDevice(
 
 @SuppressLint("MissingPermission")
 class BleScanner(
-    context: Context,
+    private val context: Context,
     private val log: DiagnosticLog,
     private val scope: CoroutineScope,
 ) {
@@ -49,7 +50,7 @@ class BleScanner(
         override fun onBatchScanResults(results: MutableList<ScanResult>) = results.forEach(::onResult)
 
         override fun onScanFailed(errorCode: Int) {
-            val msg = "Сканирование не запустилось, код $errorCode"
+            val msg = context.getString(R.string.scan_failed, errorCode)
             log.error(LogSource.BLE, msg)
             _error.value = msg
             _scanning.value = false
@@ -75,11 +76,11 @@ class BleScanner(
         _error.value = null
         val adapter = manager?.adapter
         if (adapter == null || !adapter.isEnabled) {
-            _error.value = "Bluetooth выключен"
+            _error.value = context.getString(R.string.bt_off_short)
             return
         }
         val scanner = adapter.bluetoothLeScanner ?: run {
-            _error.value = "BLE-сканер недоступен"
+            _error.value = context.getString(R.string.scan_unavailable)
             return
         }
         if (_scanning.value) stop()
@@ -91,7 +92,7 @@ class BleScanner(
         try {
             scanner.startScan(null, settings, callback)
         } catch (e: SecurityException) {
-            _error.value = "Нет разрешения на сканирование"
+            _error.value = context.getString(R.string.scan_no_permission)
             return
         }
         _scanning.value = true

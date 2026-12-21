@@ -1,5 +1,6 @@
 package app.tasbih.prayer
 
+import app.tasbih.R
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.acos
@@ -59,7 +60,8 @@ object PrayerMethods {
     fun byIndex(i: Int) = all.getOrNull(i) ?: all[DEFAULT]
 }
 
-val PRAYER_NAMES = listOf("Фаджр", "Зухр", "Аср", "Магриб", "Иша")
+/** Названия пяти намазов (ресурсы строк). */
+val PRAYER_NAMES = listOf(R.string.prayer_fajr, R.string.prayer_dhuhr, R.string.prayer_asr, R.string.prayer_maghrib, R.string.prayer_isha)
 
 /** Время в минутах от полуночи (местное время). */
 data class DayTimes(

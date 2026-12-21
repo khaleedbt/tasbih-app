@@ -2,6 +2,10 @@
 
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,13 +87,13 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Зикр", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
             val account by app.cloud.account.collectAsStateWithLifecycle()
             androidx.compose.material3.IconButton(onClick = { nav.go(Route.Account) }) {
                 androidx.compose.material3.Icon(
                     if (account.loggedIn) Icons.Rounded.AccountCircle
                     else Icons.Rounded.PersonOutline,
-                    "Аккаунт",
+                    stringResource(R.string.account),
                     tint = if (account.lastError != null) Palette.Danger else Palette.Ink,
                 )
             }
@@ -101,8 +105,8 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
             val info = battery.deviceInfo?.takeIf { connected }
             val onRing = battery.ringCount?.takeIf { connected }
             GradientCard(
-                "Кольцо",
-                ringSubtitle(link) + (info?.let { batteryText(it.batteryLevel, it.charging)?.let { t -> " · $t" } } ?: ""),
+                stringResource(R.string.ring),
+                stringResource(ringSubtitle(link)) + (info?.let { batteryText(it.batteryLevel, it.charging)?.let { t -> " · " + stringResource(t) } } ?: ""),
                 Icons.Rounded.Bluetooth, Palette.CardForest,
                 Modifier.fillMaxWidth(),
                 iconTint = Color(0xFF163E30), iconBackground = Palette.AccentGold,
@@ -118,38 +122,38 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                     zikr = item?.label ?: "",
                     counted = item?.counted ?: 0,
                     target = item?.target ?: 1,
-                    step = "${open.currentIndex + 1} из ${open.items.size}",
+                    step = stringResource(R.string.step_of, open.currentIndex + 1, open.items.size),
                     paused = open.status == SessionStatus.PAUSED,
                     modifier = Modifier,
                 ) { nav.go(Route.Session) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GradientCard(
-                    "Поминания", "${sequences.size} ${plural(sequences.size, "набор", "набора", "наборов")} зикров", Icons.Rounded.FormatListNumbered, Palette.CardGreen,
+                    stringResource(R.string.home_sequences), pluralStringResource(R.plurals.n_sets_of_zikrs, sequences.size, sequences.size), Icons.Rounded.FormatListNumbered, Palette.CardGreen,
                     Modifier.weight(1f),
                 ) { nav.go(Route.Sequences) }
                 GradientCard(
-                    "Один зикр", "быстрый счёт", Icons.Rounded.TouchApp, Palette.CardOrange,
+                    stringResource(R.string.home_single), stringResource(R.string.home_single_sub), Icons.Rounded.TouchApp, Palette.CardOrange,
                     Modifier.weight(1f),
                 ) { sheet = HomeSheet.QUICK }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GradientCard(
-                    "Мои зикры", "${zikrs.size} ${plural(zikrs.size, "зикр", "зикра", "зикров")}", Icons.Rounded.AutoAwesome, Palette.CardPurple,
+                    stringResource(R.string.home_my_zikrs), pluralStringResource(R.plurals.n_zikrs, zikrs.size, zikrs.size), Icons.Rounded.AutoAwesome, Palette.CardPurple,
                     Modifier.weight(1f),
                 ) { nav.go(Route.Zikrs) }
                 GradientCard(
-                    "История", "${history.size} ${plural(history.size, "занятие", "занятия", "занятий")}", Icons.Rounded.History, Palette.CardAmber,
+                    stringResource(R.string.home_history), pluralStringResource(R.plurals.n_sessions, history.size, history.size), Icons.Rounded.History, Palette.CardAmber,
                     Modifier.weight(1f),
                 ) { nav.go(Route.History) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GradientCard(
-                    "Заучивание", "Коран", Icons.Rounded.MenuBook, Palette.CardBlue,
+                    stringResource(R.string.home_memorize), stringResource(R.string.home_memorize_sub), Icons.Rounded.MenuBook, Palette.CardBlue,
                     Modifier.weight(1f),
                 ) { nav.go(Route.Memorize) }
                 GradientCard(
-                    "Статистика", "за неделю", Icons.Rounded.Insights, Palette.CardTeal,
+                    stringResource(R.string.home_stats), stringResource(R.string.home_stats_sub), Icons.Rounded.Insights, Palette.CardTeal,
                     Modifier.weight(1f),
                 ) { nav.go(Route.Stats) }
             }
@@ -158,15 +162,15 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
     }
 
     when (sheet) {
-        HomeSheet.QUICK -> PickerSheet("Один зикр", onDismiss = { sheet = null }) { close ->
+        HomeSheet.QUICK -> PickerSheet(stringResource(R.string.home_single), onDismiss = { sheet = null }) { close ->
             zikrs.forEach { z ->
-                DashedOption(z.label, "${z.defaultTarget} повторений" + (z.transliteration?.let { " · ${z.text}" } ?: ""), Icons.Rounded.AutoAwesome) {
+                DashedOption(z.label, pluralStringResource(R.plurals.n_repetitions, z.defaultTarget, z.defaultTarget) + (z.transliteration?.let { " · ${z.text}" } ?: ""), Icons.Rounded.AutoAwesome) {
                     app.sessions.startSingle(z)
                     close()
                     nav.go(Route.Session)
                 }
             }
-            DashedOption("Новый зикр", "Текст, транскрипция, число повторений", Icons.Rounded.AutoAwesome) {
+            DashedOption(stringResource(R.string.home_new_zikr), stringResource(R.string.home_new_zikr_sub), Icons.Rounded.AutoAwesome) {
                 close()
                 nav.go(Route.ZikrEdit(null))
             }
@@ -208,7 +212,7 @@ private fun ContinueCard(
                 .clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
         )
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (paused) "На паузе · $step" else "Продолжить · $step", style = MaterialTheme.typography.bodyMedium, color = Palette.AccentGold)
+            Text(stringResource(if (paused) R.string.continue_paused else R.string.continue_running, step), style = MaterialTheme.typography.bodyMedium, color = Palette.AccentGold)
             Text(zikr, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(title, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
             Spacer(Modifier.height(6.dp))
@@ -233,11 +237,11 @@ private fun ContinueCard(
 fun RingChip(link: LinkState, onClick: () -> Unit) {
     val (text, icon, color) = when {
         link.phase == LinkPhase.READY -> Triple(
-            "Кольцо",
+            stringResource(R.string.ring),
             Icons.Rounded.BluetoothConnected, Palette.Green,
         )
-        link.isBusy -> Triple("Подключение…", Icons.Rounded.BluetoothSearching, Palette.Muted)
-        else -> Triple("Нет кольца", Icons.Rounded.Bluetooth, Palette.Muted)
+        link.isBusy -> Triple(stringResource(R.string.ring_connecting), Icons.Rounded.BluetoothSearching, Palette.Muted)
+        else -> Triple(stringResource(R.string.ring_none), Icons.Rounded.Bluetooth, Palette.Muted)
     }
     Row(
         Modifier.clip(CircleShape).background(Palette.Surface).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
@@ -249,31 +253,23 @@ fun RingChip(link: LinkState, onClick: () -> Unit) {
     }
 }
 
-fun ringSubtitle(link: LinkState) = when {
-    link.phase == LinkPhase.READY -> "подключено"
-    link.isBusy -> "подключение…"
-    else -> "не подключено"
-}
-
-fun plural(n: Int, one: String, few: String, many: String): String {
-    val m10 = n % 10
-    val m100 = n % 100
-    return when {
-        m10 == 1 && m100 != 11 -> one
-        m10 in 2..4 && m100 !in 12..14 -> few
-        else -> many
-    }
+@StringRes
+fun ringSubtitle(link: LinkState): Int = when {
+    link.phase == LinkPhase.READY -> R.string.link_connected
+    link.isBusy -> R.string.link_connecting
+    else -> R.string.link_disconnected
 }
 
 /** Кольцо сообщает заряд делениями 0–3 (Q02), зарядку — 0 нет, 1 идёт, 2 заряжено. */
-fun batteryText(level: Int?, charging: Int?): String? = when {
-    charging == 1 -> "заряжается"
-    charging == 2 -> "заряжено"
+@StringRes
+fun batteryText(level: Int?, charging: Int?): Int? = when {
+    charging == 1 -> R.string.battery_charging
+    charging == 2 -> R.string.battery_charged
     level == null -> null
-    level >= 3 -> "заряд высокий"
-    level == 2 -> "заряд средний"
-    level == 1 -> "заряд низкий"
-    else -> "нужно зарядить"
+    level >= 3 -> R.string.battery_high
+    level == 2 -> R.string.battery_medium
+    level == 1 -> R.string.battery_low
+    else -> R.string.battery_empty
 }
 
 @Composable
@@ -289,7 +285,7 @@ private fun BatteryBadge(level: Int?, charging: Int?) {
     }
     val low = charging != 1 && charging != 2 && level != null && level <= 0
     androidx.compose.material3.Icon(
-        icon, contentDescription = batteryText(level, charging),
+        icon, contentDescription = batteryText(level, charging)?.let { stringResource(it) },
         tint = if (low) Color(0xFFFF9C7A) else Palette.AccentGold,
         modifier = Modifier.size(40.dp),
     )

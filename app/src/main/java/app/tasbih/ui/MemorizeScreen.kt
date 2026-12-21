@@ -2,6 +2,9 @@
 
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,14 +60,14 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader("Заучивание", nav::back)
+            ScreenHeader(stringResource(R.string.home_memorize), nav::back)
             LazyColumn(
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (items.isEmpty()) {
                     item(key = "empty") {
-                        Text("Пока ничего нет. Нажмите «+», чтобы выбрать суру и аяты.", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+                        Text(stringResource(R.string.mem_empty), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
                     }
                 }
                 items(items, key = { it.id }) { item ->
@@ -73,34 +76,34 @@ fun MemorizeScreen(app: TasbihApp, nav: Navigator) {
                             Column(Modifier.weight(1f)) {
                                 Text(item.label, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    listOfNotNull(item.reference, "×${item.repetitions}" + if (item.perAyah) " каждый аят" else "").joinToString(" · ") +
-                                        if (item.completions > 0) " · пройдено ${item.completions} ${plural(item.completions, "раз", "раза", "раз")}" else "",
+                                    listOfNotNull(item.reference, "×${item.repetitions}" + if (item.perAyah) stringResource(R.string.mem_each_ayah_suffix) else "").joinToString(" · ") +
+                                        if (item.completions > 0) stringResource(R.string.mem_done_times, pluralStringResource(R.plurals.n_times, item.completions, item.completions)) else "",
                                     style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                                 )
                             }
                             IconButton(onClick = { deleting = item.id }) {
-                                Icon(Icons.Rounded.DeleteOutline, "Удалить", tint = Palette.Muted)
+                                Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.delete), tint = Palette.Muted)
                             }
                         }
                     }
                 }
             }
         }
-        AddFab("Новое заучивание") { nav.go(Route.MemorizeNew) }
+        AddFab(stringResource(R.string.mem_new)) { nav.go(Route.MemorizeNew) }
     }
 
     deleting?.let { id ->
         val item = items.firstOrNull { it.id == id }
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Удалить?") },
-            text = { Text("«${item?.label.orEmpty()}» уберётся из списка. Прошлые занятия в истории останутся.") },
+            title = { Text(stringResource(R.string.delete_q)) },
+            text = { Text(stringResource(R.string.mem_delete_hint, item?.label.orEmpty())) },
             confirmButton = {
                 TextButton(onClick = { deleting = null; scope.launch { app.memorize.delete(id) } }) {
-                    Text("Удалить", color = Palette.Danger)
+                    Text(stringResource(R.string.delete), color = Palette.Danger)
                 }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -121,9 +124,9 @@ fun MemorizeNewScreen(app: TasbihApp, nav: Navigator) {
     val to = toText.toIntOrNull()
     val rangeError = when {
         surah == null -> null
-        from == null || to == null -> "Укажите аяты"
-        from !in 1..surah.ayahs || to !in 1..surah.ayahs -> "В суре ${surah.ayahs} ${plural(surah.ayahs, "аят", "аята", "аятов")}"
-        from > to -> "«С» больше, чем «по»"
+        from == null || to == null -> stringResource(R.string.mem_enter_ayahs)
+        from !in 1..surah.ayahs || to !in 1..surah.ayahs -> stringResource(R.string.mem_surah_has, pluralStringResource(R.plurals.n_ayahs, surah.ayahs, surah.ayahs))
+        from > to -> stringResource(R.string.mem_from_gt_to)
         else -> null
     }
     val repsValue = reps.toIntOrNull()
@@ -132,7 +135,7 @@ fun MemorizeNewScreen(app: TasbihApp, nav: Navigator) {
     val ayahCount = if (from != null && to != null && to >= from) to - from + 1 else 0
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        ScreenHeader("Новое заучивание", nav::back)
+        ScreenHeader(stringResource(R.string.mem_new), nav::back)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 8.dp),
         ) {
@@ -141,11 +144,11 @@ fun MemorizeNewScreen(app: TasbihApp, nav: Navigator) {
                 if (surah != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Field("С аята", fromText, { v -> fromText = v.filter(Char::isDigit).take(3) },
+                            Field(stringResource(R.string.mem_from_ayah), fromText, { v -> fromText = v.filter(Char::isDigit).take(3) },
                                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
                         }
                         Column(Modifier.weight(1f)) {
-                            Field("По аят", toText, { v -> toText = v.filter(Char::isDigit).take(3) },
+                            Field(stringResource(R.string.mem_to_ayah), toText, { v -> toText = v.filter(Char::isDigit).take(3) },
                                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
                         }
                     }
@@ -153,9 +156,9 @@ fun MemorizeNewScreen(app: TasbihApp, nav: Navigator) {
                     if (ayahCount > 1) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Каждый аят отдельно", style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.mem_each_ayah), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    if (perAyah) "аят $from ×$reps, затем аят ${from!! + 1} ×$reps…" else "весь отрывок ×$reps",
+                                    if (perAyah) stringResource(R.string.mem_per_ayah_hint, from!!, reps, from + 1) else stringResource(R.string.mem_whole_hint, reps),
                                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
                                 )
                             }
@@ -163,7 +166,7 @@ fun MemorizeNewScreen(app: TasbihApp, nav: Navigator) {
                         }
                     }
                 }
-                Text("Сколько повторений", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                Text(stringResource(R.string.mem_how_many), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                 // Все варианты в один ряд: делят ширину поровну.
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(10, 20, 25, 40, 100).forEach { n ->
@@ -171,11 +174,11 @@ fun MemorizeNewScreen(app: TasbihApp, nav: Navigator) {
                     }
                 }
                 Field(
-                    "Своё число", reps, { v -> reps = v.filter(Char::isDigit).take(5) },
+                    stringResource(R.string.mem_own_number), reps, { v -> reps = v.filter(Char::isDigit).take(5) },
                     keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    error = if (reps.isNotEmpty() && !repsOk) "От 1 до $MAX_REPETITIONS" else null,
+                    error = if (reps.isNotEmpty() && !repsOk) stringResource(R.string.range_1_to, MAX_REPETITIONS) else null,
                 )
-                PrimaryButton("Начать · $reps → 0", Modifier.fillMaxWidth(), enabled = canStart) {
+                PrimaryButton(stringResource(R.string.mem_start, reps), Modifier.fillMaxWidth(), enabled = canStart) {
                     scope.launch {
                         val item = app.memorize.save(
                             null, surah!!.number, from!!, to!!, repsValue ?: DEFAULT_REPETITIONS, perAyah && ayahCount > 1,
@@ -206,15 +209,15 @@ private fun SurahButton(surah: Surah?, onClick: () -> Unit) {
     OutlineCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Сура", style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                Text(stringResource(R.string.surah), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                 Text(
-                    surah?.let { "${it.number}. ${it.name}" } ?: "Выбрать",
+                    surah?.let { "${it.number}. ${it.name}" } ?: stringResource(R.string.choose),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (surah == null) Palette.Green else Palette.Ink,
                 )
             }
             surah?.let {
-                Text("${it.ayahs} ${plural(it.ayahs, "аят", "аята", "аятов")}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                Text(pluralStringResource(R.plurals.n_ayahs, it.ayahs, it.ayahs), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
             }
         }
     }
@@ -228,8 +231,8 @@ private fun SurahPicker(onDismiss: () -> Unit, onPick: (Surah) -> Unit) {
     val list = if (q.isEmpty()) Quran.surahs else Quran.surahs.filter {
         it.number.toString() == q || it.name.lowercase().replace("-", "").replace(" ", "").contains(q)
     }
-    PickerSheet("Сура", onDismiss) { _ ->
-        Field("Номер или название", query, { query = it.take(30) })
+    PickerSheet(stringResource(R.string.surah), onDismiss) { _ ->
+        Field(stringResource(R.string.surah_search), query, { query = it.take(30) })
         list.forEach { s ->
             Row(
                 Modifier.fillMaxWidth().clickable { onPick(s) }.padding(vertical = 6.dp),

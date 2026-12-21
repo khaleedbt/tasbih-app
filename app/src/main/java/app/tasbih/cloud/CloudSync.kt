@@ -1,5 +1,6 @@
 package app.tasbih.cloud
 
+import app.tasbih.R
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -54,13 +55,16 @@ private val Context.cloudStore by preferencesDataStore(name = "cloud")
  * Открытое занятие на телефоне с сервера никогда не перезаписывается.
  */
 class CloudSync(
-    context: Context,
+    private val context: Context,
     private val db: AppDatabase,
     private val scope: CoroutineScope,
     private val log: DiagnosticLog,
     /** Настройки кольца для сохранения на сервере; null — кольцо ещё не прочитано. */
     private val ringSettings: () -> JSONObject?,
 ) {
+    private fun api(server: String, token: String? = null) = CloudApi(context.resources, server, token)
+    private fun str(id: Int) = context.getString(id)
+
     private object Keys {
         val username = stringPreferencesKey("username")
         val token = stringPreferencesKey("token")
@@ -109,7 +113,7 @@ class CloudSync(
     /** Вход или регистрация. Всё, что уже есть на телефоне, ставится в очередь на отправку. */
     suspend fun login(username: String, password: String, register: Boolean) {
         val url = SERVER
-        val api = CloudApi(url)
+        val api = api(url)
         val r = if (register) api.register(username.trim(), password) else api.login(username.trim(), password)
         signedIn(url, r, guestSecret = null)
         log.info(LogSource.APP, "Аккаунт: ${if (register) "регистрация" else "вход"} ${r.getJSONObject("user").getString("username")}")
@@ -118,7 +122,7 @@ class CloudSync(
     /** Вход без регистрации: сервер заводит аккаунт, телефон запоминает его секрет. */
     suspend fun loginGuest() {
         val url = SERVER
-        val r = CloudApi(url).guest()
+        val r = api(url).guest()
         signedIn(url, r, guestSecret = r.getString("secret"))
         log.info(LogSource.APP, "Аккаунт: вход без регистрации")
     }
@@ -126,8 +130,8 @@ class CloudSync(
     /** Задать гостевому аккаунту имя и пароль: данные остаются, секрет больше не нужен. */
     suspend fun claim(username: String, password: String) {
         val acc = current()
-        val token = acc.token ?: throw CloudException(401, "Войдите в аккаунт")
-        val r = CloudApi(acc.server, token).claim(username.trim(), password)
+        val token = acc.token ?: throw CloudException(401, str(R.string.err_login_required))
+        val r = api(acc.server, token).claim(username.trim(), password)
         store.edit {
             it[Keys.token] = r.getString("accessToken")
             it[Keys.username] = r.getJSONObject("user").getString("username")
@@ -177,25 +181,25 @@ class CloudSync(
      */
     suspend fun shareCode(kind: SharedKind, id: String): String {
         val acc = ensureAccount()
-        if (!syncNow("поделиться")) throw CloudException(0, account.value.lastError ?: "Не удалось синхронизировать")
-        return CloudApi(acc.server, current().token).createShare(kind.api, id).getString("code")
+        if (!syncNow("поделиться")) throw CloudException(0, account.value.lastError ?: str(R.string.err_sync_failed))
+        return api(acc.server, current().token).createShare(kind.api, id).getString("code")
     }
 
     /** Что лежит под кодом — показать перед добавлением. Вход не нужен. */
     suspend fun preview(code: String): SharedPreview =
-        SharedPreview.parse(CloudApi(current().server).openShare(SharedPreview.normalize(code)))
+        SharedPreview.parse(api(current().server).openShare(SharedPreview.normalize(code)))
 
     /** Добавить себе по коду. Возвращает вид и id добавленного (уже на телефоне). */
     suspend fun importCode(code: String): Pair<SharedKind, String> {
         val acc = ensureAccount()
-        val r = CloudApi(acc.server, current().token).importShare(SharedPreview.normalize(code))
+        val r = api(acc.server, current().token).importShare(SharedPreview.normalize(code))
         syncNow("добавлено по коду")
         return SharedKind.of(r.getString("kind")) to r.getString("itemId")
     }
 
     suspend fun weeklyStats(tz: String, weekStart: String?): JSONObject {
         val acc = current()
-        return CloudApi(acc.server, acc.token ?: throw CloudException(401, "Войдите в аккаунт")).weeklyStats(tz, weekStart)
+        return api(acc.server, acc.token ?: throw CloudException(401, str(R.string.err_login_required))).weeklyStats(tz, weekStart)
     }
 
     // ------------------------------------------------------------------ синхронизация
@@ -216,7 +220,7 @@ class CloudSync(
             }
             true
         } catch (e: CloudException) {
-            val text = if (e.code == 401) "Войдите снова" else e.message ?: "Ошибка"
+            val text = if (e.code == 401) str(R.string.err_login_again) else e.message ?: str(R.string.error)
             store.edit {
                 it[Keys.lastError] = text
                 if (e.code == 401) { it.remove(Keys.token); it.remove(Keys.cursor); it.remove(Keys.guestSecret) }
@@ -224,7 +228,7 @@ class CloudSync(
             log.warn(LogSource.APP, "Синхронизация ($reason) не удалась: $text")
             false
         } catch (e: org.json.JSONException) {
-            store.edit { it[Keys.lastError] = "Непонятный ответ сервера" }
+            store.edit { it[Keys.lastError] = str(R.string.server_bad_response) }
             log.error(LogSource.APP, "Синхронизация ($reason): непонятный ответ сервера: ${e.message}")
             false
         } finally {
@@ -233,7 +237,7 @@ class CloudSync(
     }
 
     private suspend fun runSync(acc: CloudAccount, token: String, reason: String) {
-        val api = CloudApi(acc.server, token)
+        val api = api(acc.server, token)
         var cursor = acc.cursor
         var sent = 0
         var received = 0
@@ -280,7 +284,7 @@ class CloudSync(
     private suspend fun reloginGuest(acc: CloudAccount): String? {
         val secret = store.data.first()[Keys.guestSecret] ?: return null
         val name = acc.username ?: return null
-        val token = CloudApi(acc.server).login(name, secret).getString("accessToken")
+        val token = api(acc.server).login(name, secret).getString("accessToken")
         store.edit { it[Keys.token] = token }
         log.info(LogSource.APP, "Аккаунт: токен обновлён по секрету")
         return token

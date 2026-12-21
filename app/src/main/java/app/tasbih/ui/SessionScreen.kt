@@ -1,5 +1,10 @@
 package app.tasbih.ui
 
+import app.tasbih.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -84,6 +89,8 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
             notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    val context = LocalContext.current
+    val res = LocalResources.current
     var confirmStop by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
 
@@ -93,7 +100,7 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
             when (e) {
                 is SessionEvent.ItemCompleted -> {
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    notice = if (e.nextTitle != null) "«${e.title}» готово. Дальше: ${e.nextTitle}" else "«${e.title}» готово"
+                    notice = if (e.nextTitle != null) res.getString(R.string.sess_item_done_next, e.title, e.nextTitle) else res.getString(R.string.sess_item_done, e.title)
                 }
                 is SessionEvent.Finished -> {
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -102,7 +109,7 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
                 }
                 is SessionEvent.RingReset -> {
                     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    notice = "Сброс на кольце: «${e.title}» начато заново"
+                    notice = res.getString(R.string.sess_ring_reset, e.title)
                 }
             }
         }
@@ -114,11 +121,11 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
     val s = session
     when {
         s == null -> Column(Modifier.fillMaxSize()) {
-            ScreenHeader("Занятие", nav::back)
+            ScreenHeader(stringResource(R.string.session), nav::back)
             if (loaded) {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Сейчас нет открытого занятия.", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
-                    PrimaryButton("На главную", Modifier.fillMaxWidth()) { nav.replaceTop(Route.Home) }
+                    Text(stringResource(R.string.sess_none), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+                    PrimaryButton(stringResource(R.string.to_home), Modifier.fillMaxWidth()) { nav.replaceTop(Route.Home) }
                 }
             }
         }
@@ -151,21 +158,21 @@ fun SessionScreen(app: TasbihApp, nav: Navigator) {
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
-            title = { Text("Завершить занятие?") },
-            text = { Text("Оно сохранится в истории как незавершённое, его можно будет продолжить.") },
+            title = { Text(stringResource(R.string.sess_stop_q)) },
+            text = { Text(stringResource(R.string.sess_stop_hint)) },
             confirmButton = {
-                TextButton(onClick = { confirmStop = false; app.sessions.stop(); nav.replaceTop(Route.Home) }) { Text("Завершить") }
+                TextButton(onClick = { confirmStop = false; app.sessions.stop(); nav.replaceTop(Route.Home) }) { Text(stringResource(R.string.finish)) }
             },
-            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text(if (s?.kind == SessionKind.MEMORIZE) "Начать отсчёт заново?" else "Начать зикр заново?") },
-            text = { Text("Счёт текущего пункта обнулится. Счётчик на кольце не изменится.") },
-            confirmButton = { TextButton(onClick = { confirmReset = false; app.sessions.resetCurrent() }) { Text("Сбросить") } },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Отмена") } },
+            title = { Text(stringResource(if (s?.kind == SessionKind.MEMORIZE) R.string.sess_reset_memorize_q else R.string.sess_reset_zikr_q)) },
+            text = { Text(stringResource(R.string.sess_reset_hint)) },
+            confirmButton = { TextButton(onClick = { confirmReset = false; app.sessions.resetCurrent() }) { Text(stringResource(R.string.reset)) } },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -194,11 +201,11 @@ private fun Counter(
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(s.title, onBack) {
-            IconButton(onClick = onReset) { Icon(Icons.Rounded.Refresh, "Начать зикр заново", tint = Palette.Muted) }
+            IconButton(onClick = onReset) { Icon(Icons.Rounded.Refresh, stringResource(R.string.sess_restart_zikr), tint = Palette.Muted) }
         }
         if (s.items.size > 1) {
             Text(
-                "Зикр ${s.currentIndex + 1} из ${s.items.size} · всего ${s.totalCounted} / ${s.totalTarget}",
+                stringResource(R.string.sess_progress, s.currentIndex + 1, s.items.size, s.totalCounted, s.totalTarget),
                 style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -254,19 +261,19 @@ private fun Counter(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (countdown) {
                         Text("${(item.target - item.counted).coerceAtLeast(0)}", style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp), color = Palette.Ink)
-                        Text("осталось из ${item.target}", style = MaterialTheme.typography.titleMedium, color = Palette.Muted)
+                        Text(stringResource(R.string.sess_left_of, item.target), style = MaterialTheme.typography.titleMedium, color = Palette.Muted)
                     } else {
                         Text("${item.counted}", style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp), color = Palette.Ink)
-                        Text("из ${item.target}", style = MaterialTheme.typography.titleMedium, color = Palette.Muted)
+                        Text(stringResource(R.string.sess_of, item.target), style = MaterialTheme.typography.titleMedium, color = Palette.Muted)
                     }
                 }
             }
             Spacer(Modifier.height(20.dp))
             val hint = when {
-                paused -> "Пауза — нажатия кольца не считаются"
+                paused -> stringResource(R.string.sess_hint_paused)
                 ringCounting -> null
-                ringBusy -> "Подключение к кольцу… Пока можно нажимать на экран"
-                else -> "Нажимайте в любом месте экрана"
+                ringBusy -> stringResource(R.string.sess_hint_connecting)
+                else -> stringResource(R.string.sess_hint_tap)
             }
             if (hint != null) {
                 Text(
@@ -277,7 +284,7 @@ private fun Counter(
                 )
             }
             s.next?.let {
-                Text("Далее: ${it.label} ×${it.target}", style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
+                Text(stringResource(R.string.sess_next, it.label, it.target), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
             }
         }
 
@@ -295,15 +302,15 @@ private fun Counter(
         Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!ringCounting) {
                 IconButton(onClick = onRing, modifier = Modifier.size(58.dp).clip(RoundedCornerShape(29.dp)).background(Palette.Surface)) {
-                    Icon(Icons.Rounded.Watch, "Кольцо", tint = Palette.Muted)
+                    Icon(Icons.Rounded.Watch, stringResource(R.string.ring), tint = Palette.Muted)
                 }
             }
             if (paused) {
-                PrimaryButton("Продолжить", Modifier.weight(1f), onClick = onResume)
+                PrimaryButton(stringResource(R.string.continue_), Modifier.weight(1f), onClick = onResume)
             } else {
-                SecondaryButton("Пауза", Modifier.weight(1f), onClick = onPause)
+                SecondaryButton(stringResource(R.string.pause), Modifier.weight(1f), onClick = onPause)
             }
-            SecondaryButton("Завершить", Modifier.weight(1f), color = Palette.Danger, onClick = onStop)
+            SecondaryButton(stringResource(R.string.finish), Modifier.weight(1f), color = Palette.Danger, onClick = onStop)
         }
     }
 }
@@ -317,8 +324,8 @@ private fun Summary(s: Session, onAgain: (() -> Unit)? = null, onDone: () -> Uni
         ) {
             Spacer(Modifier.height(24.dp))
             IconTile(Icons.Rounded.CheckCircle, Palette.GreenSoft, Palette.Green, size = 76.dp)
-            Text("Готово", style = MaterialTheme.typography.headlineLarge)
-            Text("${s.title} · ${s.totalCounted} повторений", style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
+            Text(stringResource(R.string.done), style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(R.string.sess_done_summary, s.title, pluralStringResource(R.plurals.n_repetitions, s.totalCounted, s.totalCounted)), style = MaterialTheme.typography.bodyLarge, color = Palette.Muted)
             s.items.forEach { item ->
                 OutlineCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,8 +336,8 @@ private fun Summary(s: Session, onAgain: (() -> Unit)? = null, onDone: () -> Uni
             }
         }
         Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (onAgain != null) SecondaryButton("Ещё раз", Modifier.weight(1f), onClick = onAgain)
-            PrimaryButton("На главную", Modifier.weight(1f), onClick = onDone)
+            if (onAgain != null) SecondaryButton(stringResource(R.string.again), Modifier.weight(1f), onClick = onAgain)
+            PrimaryButton(stringResource(R.string.to_home), Modifier.weight(1f), onClick = onDone)
         }
     }
 }
