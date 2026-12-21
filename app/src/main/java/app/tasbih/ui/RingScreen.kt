@@ -164,10 +164,10 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
             )
         } else {
             OutlineCard {
-                SettingRow("Напоминание о зикре", reminderText(ring), onClick = { editing = Edit.REMINDER }.takeIf { ready })
+                SettingRow("Напоминание", reminderText(ring), onClick = { editing = Edit.REMINDER }.takeIf { ready })
                 SettingRow("Цель", ring.goal?.let { "$it" })
-                SettingRow("Экран", ring.screenFlipped?.let { if (it) "перевёрнут" else "обычный" }, onClick = { editing = Edit.FLIP }.takeIf { ready })
-                latest.screen?.screenOffTime?.let { SettingRow("Экран гаснет через", "$it с", onClick = { editing = Edit.SCREEN_OFF }.takeIf { ready }) }
+                SettingRow("Поворот", ring.screenFlipped?.let { if (it) "перевёрнут" else "обычный" }, onClick = { editing = Edit.FLIP }.takeIf { ready })
+                latest.screen?.screenOffTime?.let { SettingRow("Экран", "$it с", onClick = { editing = Edit.SCREEN_OFF }.takeIf { ready }) }
                 SettingRow("Задания", ring.supportsTasks?.let { if (it) "поддерживаются" else "нет" })
                 SettingRow("Язык кольца", ring.language?.let { RING_LANGUAGES.getOrNull(it) ?: "№$it" })
                 SettingRow("Яркость", ring.brightness?.let { "уровень $it" })
@@ -185,11 +185,11 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
             val lat = settings.ringLat
             val lon = settings.ringLon
             SettingRow(
-                "Место для намазов",
+                "Гео",
                 if (lat != null && lon != null) coordText(lat, lon) else "не задано",
                 onClick = { editing = Edit.LOCATION },
             )
-            SettingRow("Часы кольца", settings.lastTimeSyncMs?.let { "сверены " + syncedText(it) } ?: "не сверены")
+            SettingRow("Часы кольца", settings.lastTimeSyncMs?.let { syncedText(it) } ?: "не сверены")
             Spacer(Modifier.height(8.dp))
             PrimaryButton("Сверить часы", Modifier.fillMaxWidth(), enabled = ready && settings.hasRingLocation) {
                 controller.syncTime()
@@ -300,8 +300,8 @@ private fun syncedText(ms: Long): String {
     val zone = java.time.ZoneId.systemDefault()
     val t = java.time.Instant.ofEpochMilli(ms).atZone(zone)
     val time = java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(t)
-    return if (t.toLocalDate() == java.time.LocalDate.now(zone)) "сегодня в $time"
-    else java.time.format.DateTimeFormatter.ofPattern("dd.MM").format(t) + " в $time"
+    return if (t.toLocalDate() == java.time.LocalDate.now(zone)) "сегодня $time"
+    else java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy HH:mm").format(t)
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -424,7 +424,7 @@ internal fun SettingRow(title: String, value: String?, onClick: (() -> Unit)? = 
 private fun reminderText(r: RingMessage.Capabilities): String? {
     val m = r.zikrReminderMinutes ?: return null
     if (m == 0) return "выключено"
-    val every = if (m % 60 == 0) "каждые ${m / 60} ч" else "каждые $m мин"
+    val every = if (m % 60 == 0) "${m / 60} ч" else "$m мин"
     val window = if (r.zikrReminderFrom != null && r.zikrReminderTo != null) ", ${r.zikrReminderFrom}–${r.zikrReminderTo}" else ""
     return every + window
 }

@@ -255,8 +255,8 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
         modifier = modifier.height(58.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = Palette.Green),
-        contentPadding = PaddingValues(horizontal = 28.dp),
-    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+        contentPadding = PaddingValues(horizontal = 12.dp),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 @Composable
@@ -266,8 +266,8 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, color: Color = 
         modifier = modifier.height(58.dp),
         shape = CircleShape,
         border = BorderStroke(1.5.dp, Palette.Line),
-        contentPadding = PaddingValues(horizontal = 24.dp),
-    ) { Text(text, style = MaterialTheme.typography.labelLarge, color = color) }
+        contentPadding = PaddingValues(horizontal = 12.dp),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 /** Круглая кнопка «+» в правом нижнем углу. Вызывать внутри Box на весь экран. */

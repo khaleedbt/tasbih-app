@@ -17,7 +17,10 @@ import kotlin.math.tan
  */
 data class PrayerMethod(
     val ringIndex: Int,
+    /** Полное название (английское, как принято у методов). */
     val title: String,
+    /** Коротко — для строки настроек. */
+    val short: String,
     val fajr: Double,
     val maghribAngle: Double? = null,
     val isha: Double,
@@ -27,27 +30,27 @@ data class PrayerMethod(
 object PrayerMethods {
     /** Порядок и параметры — как в iQIBLA Life; индекс в списке = номер метода на кольце. */
     val all: List<PrayerMethod> = listOf(
-        PrayerMethod(0, "Джафари (шииты)", 16.0, maghribAngle = 4.0, isha = 14.0),
-        PrayerMethod(1, "Карачи", 18.0, isha = 18.0),
-        PrayerMethod(2, "ISNA (Сев. Америка)", 15.0, isha = 15.0),
-        PrayerMethod(3, "Мусульманская мировая лига", 18.0, isha = 17.0),
-        PrayerMethod(4, "Умм аль-Кура (Мекка)", 18.5, isha = 90.0, ishaMinutes = true),
-        PrayerMethod(5, "Египет", 19.5, isha = 17.5),
-        PrayerMethod(6, "Тегеран", 17.7, maghribAngle = 4.5, isha = 14.0),
-        PrayerMethod(7, "Сингапур (MUIS)", 20.0, isha = 18.0),
-        PrayerMethod(8, "Малайзия (JAKIM)", 20.0, isha = 18.0),
-        PrayerMethod(9, "Индонезия (KEMENAG)", 20.0, isha = 18.0),
-        PrayerMethod(10, "Турция (Диянет)", 18.0, isha = 17.0),
-        PrayerMethod(11, "Россия, DSMR (16°/15°)", 16.0, isha = 15.0),
-        PrayerMethod(12, "Россия, DUMSR (18°/15°)", 18.0, isha = 15.0),
-        PrayerMethod(13, "ОАЭ (GAIAE)", 19.5, isha = 90.0, ishaMinutes = true),
-        PrayerMethod(14, "Страны Залива", 19.5, isha = 90.0, ishaMinutes = true),
-        PrayerMethod(15, "Алжир", 18.0, isha = 17.0),
-        PrayerMethod(16, "Франция, UOIF (12°)", 12.0, isha = 12.0),
-        PrayerMethod(17, "Франция (15°)", 15.0, isha = 15.0),
-        PrayerMethod(18, "Франция (18°)", 18.0, isha = 18.0),
-        PrayerMethod(19, "Тунис", 18.0, isha = 18.0),
-        PrayerMethod(20, "Лондон", 15.0, isha = 15.0),
+        PrayerMethod(0, "Shia Ithna-Ashari (Jafari)", "Jafari", 16.0, maghribAngle = 4.0, isha = 14.0),
+        PrayerMethod(1, "University of Islamic Sciences, Karachi", "Karachi", 18.0, isha = 18.0),
+        PrayerMethod(2, "Islamic Society of North America", "ISNA", 15.0, isha = 15.0),
+        PrayerMethod(3, "Muslim World League", "MWL", 18.0, isha = 17.0),
+        PrayerMethod(4, "Umm al-Qura University, Makkah", "Umm al-Qura", 18.5, isha = 90.0, ishaMinutes = true),
+        PrayerMethod(5, "Egyptian General Authority of Survey", "Egypt", 19.5, isha = 17.5),
+        PrayerMethod(6, "Institute of Geophysics, Tehran", "Tehran", 17.7, maghribAngle = 4.5, isha = 14.0),
+        PrayerMethod(7, "Majlis Ugama Islam Singapura", "MUIS", 20.0, isha = 18.0),
+        PrayerMethod(8, "JAKIM, Malaysia", "JAKIM", 20.0, isha = 18.0),
+        PrayerMethod(9, "KEMENAG, Indonesia", "KEMENAG", 20.0, isha = 18.0),
+        PrayerMethod(10, "Diyanet, Turkey", "Diyanet", 18.0, isha = 17.0),
+        PrayerMethod(11, "Spiritual Administration of Muslims of Russia (16°/15°)", "DSMR", 16.0, isha = 15.0),
+        PrayerMethod(12, "Spiritual Administration of Muslims of Russia (18°/15°)", "DUMSR", 18.0, isha = 15.0),
+        PrayerMethod(13, "General Authority of Islamic Affairs, UAE", "GAIAE", 19.5, isha = 90.0, ishaMinutes = true),
+        PrayerMethod(14, "Gulf Region", "Gulf", 19.5, isha = 90.0, ishaMinutes = true),
+        PrayerMethod(15, "Algeria", "Algeria", 18.0, isha = 17.0),
+        PrayerMethod(16, "Union des Organisations Islamiques de France (12°)", "UOIF", 12.0, isha = 12.0),
+        PrayerMethod(17, "France (15°)", "France 15°", 15.0, isha = 15.0),
+        PrayerMethod(18, "France (18°)", "France 18°", 18.0, isha = 18.0),
+        PrayerMethod(19, "Tunisia", "Tunisia", 18.0, isha = 18.0),
+        PrayerMethod(20, "Moonsighting Committee, London", "London", 15.0, isha = 15.0),
     )
 
     /** Метод по умолчанию в iQIBLA Life. */

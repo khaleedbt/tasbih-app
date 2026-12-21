@@ -111,7 +111,7 @@ class SessionWidget : GlanceAppWidget() {
                 }
                 Spacer(GlanceModifier.height(10.dp))
                 Text(
-                    d.nextPrayer?.let { "${it.name} · ${it.time}" } ?: "Место для намазов не задано",
+                    d.nextPrayer?.let { "${it.name} · ${it.time}" } ?: "Гео не задано",
                     style = style(13, color = Gold),
                 )
             }

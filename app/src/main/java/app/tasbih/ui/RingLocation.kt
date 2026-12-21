@@ -92,7 +92,7 @@ fun RingLocationDialog(
     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Место для кольца") },
+        title = { Text("Гео") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(

@@ -68,10 +68,10 @@ fun PrayerSection(
         }
         SettingRow(
             "Метод расчёта",
-            PrayerMethods.byIndex(method).title + if (methodChosen) "" else " (по умолчанию)",
+            PrayerMethods.byIndex(method).short + if (methodChosen) "" else " (по умолчанию)",
             onClick = onMethod.takeIf { canSend },
         )
-        SettingRow("Аср", if (hanafi) "ханафи" else "стандарт", onClick = onAsr.takeIf { canSend })
+        SettingRow("Аср", if (hanafi) "Ханафи" else "Шафии", onClick = onAsr.takeIf { canSend })
 
         if (lat != null && lon != null) {
             val today = remember(lat, lon, method, hanafi) {
@@ -133,7 +133,7 @@ fun PrayerMethodDialog(current: Int, onDismiss: () -> Unit, onSelect: (Int) -> U
                             colors = RadioButtonDefaults.colors(selectedColor = Palette.Green),
                         )
                         Column {
-                            Text(m.title, style = MaterialTheme.typography.bodyLarge)
+                            Text("${m.short} — ${m.title}", style = MaterialTheme.typography.bodyLarge)
                             Text(methodDetails(m), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
                         }
                     }
@@ -159,7 +159,7 @@ fun AsrDialog(hanafi: Boolean, onDismiss: () -> Unit, onSelect: (Boolean) -> Uni
         title = { Text("Время аср") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(false to "Стандарт (шафиитский, маликитский, ханбалитский)", true to "Ханафитский").forEach { (h, title) ->
+                listOf(false to "Шафии (а также малики и ханбали)", true to "Ханафи").forEach { (h, title) ->
                     Row(
                         Modifier.fillMaxWidth().clickable { onSelect(h) },
                         verticalAlignment = Alignment.CenterVertically,
