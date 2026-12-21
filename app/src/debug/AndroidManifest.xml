@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Только debug-сборка:
-     - отладочные команды кольцу через adb, не вынося приложение на экран
-       (android.permission.DUMP есть у adb shell и нет у обычных приложений);
-     - подключение к серверу на компьютере по http (через adb reverse или в одной сети Wi-Fi).
-       Релиз ходит только по https. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <application android:usesCleartextTraffic="true" tools:replace="android:usesCleartextTraffic">
+<!-- Только debug-сборка: отладочные команды кольцу через adb, не вынося приложение на экран.
+     android.permission.DUMP есть у adb shell и нет у обычных приложений. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
         <receiver
             android:name=".DebugCommandReceiver"
             android:exported="true"

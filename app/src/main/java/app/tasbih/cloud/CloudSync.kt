@@ -34,7 +34,7 @@ import org.json.JSONObject
 
 /** Аккаунт на сервере. [cursor] = null — первая синхронизация ещё не прошла. */
 data class CloudAccount(
-    val server: String = "",
+    val server: String = CloudSync.SERVER,
     val username: String? = null,
     val token: String? = null,
     val cursor: Long? = null,
@@ -62,7 +62,6 @@ class CloudSync(
     private val ringSettings: () -> JSONObject?,
 ) {
     private object Keys {
-        val server = stringPreferencesKey("server")
         val username = stringPreferencesKey("username")
         val token = stringPreferencesKey("token")
         val cursor = longPreferencesKey("cursor")
@@ -78,7 +77,7 @@ class CloudSync(
 
     val account: StateFlow<CloudAccount> = store.data.map { p ->
         CloudAccount(
-            p[Keys.server].orEmpty(), p[Keys.username], p[Keys.token], p[Keys.cursor], p[Keys.lastSyncAt], p[Keys.lastError],
+            SERVER, p[Keys.username], p[Keys.token], p[Keys.cursor], p[Keys.lastSyncAt], p[Keys.lastError],
             guest = p[Keys.guestSecret] != null,
         )
     }.stateIn(scope, SharingStarted.Eagerly, CloudAccount())
@@ -102,14 +101,14 @@ class CloudSync(
     }
 
     private suspend fun current() = store.data.first().let { p ->
-        CloudAccount(p[Keys.server].orEmpty(), p[Keys.username], p[Keys.token], p[Keys.cursor])
+        CloudAccount(SERVER, p[Keys.username], p[Keys.token], p[Keys.cursor])
     }
 
     // ------------------------------------------------------------------ аккаунт
 
     /** Вход или регистрация. Всё, что уже есть на телефоне, ставится в очередь на отправку. */
-    suspend fun login(server: String, username: String, password: String, register: Boolean) {
-        val url = server.trim().trimEnd('/')
+    suspend fun login(username: String, password: String, register: Boolean) {
+        val url = SERVER
         val api = CloudApi(url)
         val r = if (register) api.register(username.trim(), password) else api.login(username.trim(), password)
         signedIn(url, r, guestSecret = null)
@@ -117,8 +116,8 @@ class CloudSync(
     }
 
     /** Вход без регистрации: сервер заводит аккаунт, телефон запоминает его секрет. */
-    suspend fun loginGuest(server: String) {
-        val url = server.trim().trimEnd('/')
+    suspend fun loginGuest() {
+        val url = SERVER
         val r = CloudApi(url).guest()
         signedIn(url, r, guestSecret = r.getString("secret"))
         log.info(LogSource.APP, "Аккаунт: вход без регистрации")
@@ -140,7 +139,6 @@ class CloudSync(
 
     private suspend fun signedIn(url: String, r: JSONObject, guestSecret: String?) {
         store.edit {
-            it[Keys.server] = url
             it[Keys.token] = r.getString("accessToken")
             it[Keys.username] = r.getJSONObject("user").getString("username")
             if (guestSecret != null) it[Keys.guestSecret] = guestSecret else it.remove(Keys.guestSecret)
@@ -455,9 +453,11 @@ class CloudSync(
         }
     }
 
-    private companion object {
-        const val BATCH = 300
-        const val CHANGES_DELAY_MS = 60_000L
-        const val RETRY_DELAY_MS = 5 * 60_000L
+    companion object {
+        /** Сервер Tasbih. */
+        const val SERVER = "https://tasbih.batipy.dev"
+        private const val BATCH = 300
+        private const val CHANGES_DELAY_MS = 60_000L
+        private const val RETRY_DELAY_MS = 5 * 60_000L
     }
 }

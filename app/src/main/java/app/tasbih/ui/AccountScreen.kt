@@ -30,7 +30,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.tasbih.BuildConfig
 import app.tasbih.TasbihApp
 import app.tasbih.cloud.CloudException
 import kotlinx.coroutines.launch
@@ -64,19 +63,16 @@ fun AccountScreen(app: TasbihApp, nav: Navigator) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!account.loggedIn) {
-                var server by rememberSaveable(account.server) { mutableStateOf(account.server.ifEmpty { BuildConfig.DEFAULT_SERVER }) }
                 var username by rememberSaveable { mutableStateOf("") }
                 var password by rememberSaveable { mutableStateOf("") }
-                val serverOk = server.length > 8
                 Text(
                     "Зикры, поминания, заучивание, история и настройки кольца будут храниться на сервере. " +
                         "Место для намазов остаётся только на телефоне.",
                     style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                 )
                 account.lastError?.let { Text(it, color = Palette.Danger) }
-                Field("Сервер", server, { server = it.trim() }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                PrimaryButton("Начать без регистрации", Modifier.fillMaxWidth(), enabled = !busy && serverOk) {
-                    run { app.cloud.loginGuest(server) }
+                PrimaryButton("Начать без регистрации", Modifier.fillMaxWidth(), enabled = !busy) {
+                    run { app.cloud.loginGuest() }
                 }
                 Text(
                     "Аккаунт создастся сам. Имя и пароль можно задать позже — тогда в него можно войти с другого телефона.",
@@ -87,20 +83,19 @@ fun AccountScreen(app: TasbihApp, nav: Navigator) {
                 Field("Имя", username, { username = it.trim() }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                 PasswordField("Пароль", password) { password = it }
                 error?.let { Text(it, color = Palette.Danger) }
-                val ready = !busy && serverOk && username.length >= 3 && password.length >= 8
+                val ready = !busy && username.length >= 3 && password.length >= 8
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SecondaryButton("Создать", Modifier.weight(1f)) {
-                        if (ready) run { app.cloud.login(server, username, password, register = true) }
+                        if (ready) run { app.cloud.login(username, password, register = true) }
                     }
                     SecondaryButton("Войти", Modifier.weight(1f)) {
-                        if (ready) run { app.cloud.login(server, username, password, register = false) }
+                        if (ready) run { app.cloud.login(username, password, register = false) }
                     }
                 }
                 Text("Имя: латиница, цифры, _ . - (от 3 символов). Пароль — от 8 символов.",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             } else {
                 SettingRow("Аккаунт", if (account.guest) "без регистрации" else account.username)
-                SettingRow("Сервер", account.server.removePrefix("https://").removePrefix("http://"))
                 SettingRow(
                     "Синхронизация",
                     when {
