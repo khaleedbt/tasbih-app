@@ -30,6 +30,8 @@ class User(Base):
     # Последний выданный номер изменения.
     change_seq: Mapped[int] = mapped_column(BigInteger, default=0)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    # Аккаунт без регистрации: имя и секрет придумал телефон. Имя и пароль можно задать позже (/auth/claim).
+    is_guest: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class Synced:

@@ -56,6 +56,8 @@ class UserOut(ApiModel):
     id: int
     username: str
     created_at: int
+    # true — вход без регистрации.
+    guest: bool = Field(validation_alias="is_guest", default=False)
 
 
 class TokenOut(ApiModel):
@@ -63,6 +65,11 @@ class TokenOut(ApiModel):
     token_type: str = "bearer"
     expires_at: int
     user: UserOut
+
+
+class GuestTokenOut(TokenOut):
+    # Секрет для входа в гостевой аккаунт. Хранится только на телефоне; показывается один раз.
+    secret: str
 
 
 class PasswordChange(ApiModel):

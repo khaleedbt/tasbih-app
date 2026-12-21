@@ -28,6 +28,8 @@ cp .env.example .env            # и вписать TASBIH_SECRET_KEY
 |---|---|
 | `POST /auth/register` `{username, password}` | Регистрация → токен. Имя: 3–32 символа, латиница, цифры, `_ . -`, регистр не важен. Пароль от 8 символов |
 | `POST /auth/login` | Вход → токен |
+| `POST /auth/guest` | Вход без регистрации: новый аккаунт `guest-…` → токен и `secret`. Телефон хранит имя и секрет и при истечении токена входит ими через `/auth/login` |
+| `POST /auth/claim` `{username, password}` | Гостевому аккаунту задать имя и пароль. Данные остаются, секрет перестаёт действовать |
 | `GET /auth/me` | Кто вошёл |
 | `POST /auth/password` `{currentPassword, newPassword}` | Сменить пароль; токены на других устройствах перестают действовать |
 | `POST /auth/logout-all` | Выйти на всех устройствах |
@@ -104,5 +106,5 @@ cp .env.example .env            # и вписать TASBIH_SECRET_KEY
 
 - Свой `TASBIH_SECRET_KEY` (без него токены можно подделать) и `TASBIH_PUBLIC_URL` для ссылок.
 - HTTPS через обратный прокси (nginx/Caddy).
-- Ограничение частоты `/auth/login` на прокси: в самом сервере его нет.
+- Ограничение частоты `/auth/login`, `/auth/register` и `/auth/guest` на прокси: в самом сервере его нет.
 - Для нескольких процессов — PostgreSQL (`postgresql+asyncpg://...`, `pip install asyncpg`).
