@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app import i18n
 from app.api import auth, data
 
 app = FastAPI(
@@ -8,6 +9,7 @@ app = FastAPI(
     description="Аккаунт, синхронизация зикров, дуа, поминаний, заучивания, истории и настроек кольца; "
     "«Поделиться» и недельная статистика. Время — миллисекунды UTC, поля — camelCase.",
 )
+i18n.install(app)
 app.include_router(auth.router)
 app.include_router(data.router)
 
