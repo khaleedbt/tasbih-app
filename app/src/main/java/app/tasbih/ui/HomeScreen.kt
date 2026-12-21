@@ -110,6 +110,19 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                 badge = info?.let { { BatteryBadge(it.batteryLevel, it.charging) } },
                 headline = onRing?.toString(),
             ) { nav.go(Route.Ring) }
+            // Идущее занятие — сразу под кольцом.
+            session?.takeIf { it.isOpen }?.let { open ->
+                val item = open.current
+                ContinueCard(
+                    title = open.title,
+                    zikr = item?.label ?: "",
+                    counted = item?.counted ?: 0,
+                    target = item?.target ?: 1,
+                    step = "${open.currentIndex + 1} из ${open.items.size}",
+                    paused = open.status == SessionStatus.PAUSED,
+                    modifier = Modifier,
+                ) { nav.go(Route.Session) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GradientCard(
                     "Поминания", "${sequences.size} ${plural(sequences.size, "набор", "набора", "наборов")} зикров", Icons.Rounded.FormatListNumbered, Palette.CardGreen,
@@ -140,20 +153,6 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                     Modifier.weight(1f),
                 ) { nav.go(Route.Stats) }
             }
-        }
-        val open = session?.takeIf { it.isOpen }
-        if (open != null) {
-            Spacer(Modifier.height(16.dp))
-            val item = open.current
-            ContinueCard(
-                title = open.title,
-                zikr = item?.label ?: "",
-                counted = item?.counted ?: 0,
-                target = item?.target ?: 1,
-                step = "${open.currentIndex + 1} из ${open.items.size}",
-                paused = open.status == SessionStatus.PAUSED,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            ) { nav.go(Route.Session) }
         }
 
     }
