@@ -19,7 +19,18 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0-diag"
+        versionName = "0.1.0"
+    }
+
+    // Ключ и пароли лежат вне репозитория, в ~/.gradle/gradle.properties.
+    val storeFilePath = providers.gradleProperty("TASBIH_STORE_FILE").orNull
+    signingConfigs {
+        if (storeFilePath != null) create("release") {
+            storeFile = file(storeFilePath)
+            storePassword = providers.gradleProperty("TASBIH_STORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("TASBIH_KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("TASBIH_KEY_PASSWORD").get()
+        }
     }
 
     buildTypes {
@@ -28,6 +39,7 @@ android {
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
