@@ -1,0 +1,108 @@
+# Tasbih API
+
+Бэкенд приложения Tasbih: аккаунт, хранение данных в сети, «Поделиться» и недельная статистика.
+
+## Запуск
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env            # и вписать TASBIH_SECRET_KEY
+.venv/bin/alembic upgrade head
+.venv/bin/uvicorn app.main:app --reload
+```
+
+Документация с примерами — http://localhost:8000/docs. Тесты: `.venv/bin/python -m pytest`.
+
+После изменения моделей: `.venv/bin/alembic revision --autogenerate -m "что изменилось"`, затем `upgrade head`.
+
+## Соглашения
+
+- JSON в camelCase — как Kotlin-классы приложения. Время — миллисекунды UTC.
+- Вход: `Authorization: Bearer <accessToken>`. Токен живёт 30 дней (`TASBIH_ACCESS_TOKEN_DAYS`).
+- id записей задаёт телефон (UUID). У разных пользователей id могут совпадать — это разные записи.
+
+## Аккаунт
+
+| Запрос | Что делает |
+|---|---|
+| `POST /auth/register` `{username, password}` | Регистрация → токен. Имя: 3–32 символа, латиница, цифры, `_ . -`, регистр не важен. Пароль от 8 символов |
+| `POST /auth/login` | Вход → токен |
+| `GET /auth/me` | Кто вошёл |
+| `POST /auth/password` `{currentPassword, newPassword}` | Сменить пароль; токены на других устройствах перестают действовать |
+| `POST /auth/logout-all` | Выйти на всех устройствах |
+| `POST /auth/delete` `{password}` | Удалить аккаунт и все данные |
+
+## Синхронизация — `POST /sync`
+
+Одним запросом телефон отправляет изменённое и забирает новое:
+
+```json
+{ "since": 42, "changes": { "zikrs": [...], "duas": [...], "sequences": [...],
+                            "memorize": [...], "sessions": [...], "ringDays": [...] } }
+```
+
+Ответ: `{cursor, hasMore, changes, rejected}`.
+
+- `since` — `cursor` из прошлого ответа. `null` — первая синхронизация: придёт всё, кроме удалённого.
+- Удаление — та же запись с `deletedAt`, либо, если записи на телефоне уже нет, элемент
+  `deletions: [{collection, id, deletedAt}]`. Так удаление доходит до других устройств.
+- Конфликт: побеждает более позднее `updatedAt`, при равенстве — сервер (как `MemorizeMerge` в приложении).
+  Непринятые id перечислены в `rejected`, их серверная версия лежит в `changes`.
+- Только что принятые записи обратно не возвращаются.
+- `hasMore: true` — пришла не вся история. Нужно повторить запрос с новым `cursor`.
+
+| Коллекция | Что это | Поля, кроме `id, createdAt, updatedAt, deletedAt` |
+|---|---|---|
+| `zikrs` | Мои зикры | `title, text, transliteration, defaultTarget` |
+| `duas` | Мои дуа | `title, text, transliteration, translation, source, note` |
+| `sequences` | Поминания | `name, items: [{zikrId, target}]` (`target: null` — цель из зикра) |
+| `memorize` | Заучивание | как `MemorizeItemDto`: `label, repetitions, completions, lastDoneAt, surah, ayahFrom, ayahTo, perAyah` |
+| `sessions` | История занятий | `sequenceId, kind (ZIKR/MEMORIZE), title, status, currentIndex, startedAt, finishedAt, items: [{position, zikrId, title, text, transliteration, target, counted, completedAt, surah, ayah}]` |
+| `ringDays` | Нажатия на кольце | `id` = дата `yyyy-MM-dd`, `taps, offlineTaps` |
+
+Для просмотра есть списки без удалённого: `GET /zikrs`, `/duas`, `/sequences`, `/memorize`, `/ring/days`,
+`/sessions?from=&to=&limit=`.
+
+## Настройки кольца
+
+- `GET /ring/settings`
+- `PUT /ring/settings` с телом `{settings, updatedAt}`, где `settings` содержит:
+  `goal, screenOffTime, screenFlipped, keepScreenOn, autoReconnect`,
+  `zikrReminder {minutes, from, to}`, `prayer {enabled, method, hanafiAsr}`.
+
+Если на сервере уже есть настройки новее, они вернутся с `accepted: false`.
+
+**Координат здесь нет намеренно**: место остаётся на телефоне. Лишние поля, в том числе `latitude`, сервер отклоняет (422).
+
+## Поделиться
+
+| Запрос | Что делает |
+|---|---|
+| `POST /shares` `{kind: "dua" \| "sequence", itemId}` | Создать ссылку → `{token, url, ...}` |
+| `GET /shares` | Мои ссылки и сколько раз их добавили |
+| `GET /shares/{token}` | Открыть **без входа**: снимок дуа или поминания с текстами зикров, имя автора |
+| `POST /shares/{token}/import` | Добавить себе копию с новыми id. Такой же зикр (название и текст), который уже есть у получателя, используется повторно |
+| `DELETE /shares/{token}` | Отозвать |
+
+Ссылка хранит снимок на момент публикации: правка или удаление оригинала её не меняют.
+
+## Статистика — `GET /stats/weekly?tz=Asia/Damascus&weekStart=2026-12-14`
+
+`weekStart` — любой день нужной недели (неделя с понедельника). Без него берётся текущая неделя.
+
+Что приходит:
+- `totals` и `previous` — итоги этой и прошлой недели: зикры, занятия, завершённые, повторения заучивания, нажатия на кольце, активные дни.
+- `days` — 7 дней.
+- `tasks` — по заданиям: каждое поминание или отдельный зикр.
+- `zikrs` — по зикрам, через все поминания.
+- `memorize` — по записям заучивания, с разбивкой по аятам. Отрывок, повторённый целиком, засчитывается каждому аяту диапазона.
+
+Занятие относится к дню своего начала в поясе `tz`.
+
+## Перед выкладкой
+
+- Свой `TASBIH_SECRET_KEY` (без него токены можно подделать) и `TASBIH_PUBLIC_URL` для ссылок.
+- HTTPS через обратный прокси (nginx/Caddy).
+- Ограничение частоты `/auth/login` на прокси: в самом сервере его нет.
+- Для нескольких процессов — PostgreSQL (`postgresql+asyncpg://...`, `pip install asyncpg`).
