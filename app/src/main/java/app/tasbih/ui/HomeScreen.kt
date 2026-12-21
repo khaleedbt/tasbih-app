@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -129,10 +130,16 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
                     Modifier.weight(1f),
                 ) { nav.go(Route.History) }
             }
-            GradientCard(
-                "Заучивание", "Коран · обратный отсчёт", Icons.Rounded.MenuBook, Palette.CardBlue,
-                Modifier.fillMaxWidth(), height = 150.dp,
-            ) { nav.go(Route.Memorize) }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                GradientCard(
+                    "Заучивание", "Коран", Icons.Rounded.MenuBook, Palette.CardBlue,
+                    Modifier.weight(1f),
+                ) { nav.go(Route.Memorize) }
+                GradientCard(
+                    "Статистика", "за неделю", Icons.Rounded.Insights, Palette.CardTeal,
+                    Modifier.weight(1f),
+                ) { nav.go(Route.Stats) }
+            }
         }
         val open = session?.takeIf { it.isOpen }
         if (open != null) {

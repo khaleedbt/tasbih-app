@@ -69,15 +69,14 @@ fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
                 OutlineCard(onClick = { nav.go(Route.ZikrEdit(z.id)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(
+                            ScrollingLine(
                                 z.text,
-                                style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(vertical = 2.dp),
+                                MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
+                                Modifier.padding(vertical = 2.dp),
                             )
-                            Text(
+                            ScrollingLine(
                                 listOfNotNull(z.transliteration, "цель ${z.defaultTarget}").joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                             )
                         }
                         IconButton(onClick = { app.sessions.startSingle(z); nav.go(Route.Session) }) {

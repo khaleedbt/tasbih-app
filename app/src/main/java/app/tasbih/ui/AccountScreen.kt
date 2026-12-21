@@ -127,9 +127,14 @@ fun AccountScreen(app: TasbihApp, nav: Navigator) {
                     }
                 }
 
-                Text("Добавить по ссылке", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+                Text("Поминание от друга", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+                Text(
+                    "Если вам прислали ссылку на поминание (кнопка «Поделиться» на экране поминания), " +
+                        "вставьте её сюда — поминание и его зикры добавятся к вашим.",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
+                )
                 var link by rememberSaveable { mutableStateOf("") }
-                Field("Ссылка", link, { link = it.trim() }, placeholder = "…/shares/…",
+                Field("Ссылка", link, { link = it.trim() }, placeholder = "https://tasbih.batipy.dev/shares/…",
                     keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 SecondaryButton("Добавить", Modifier.fillMaxWidth()) {
                     if (link.isNotBlank()) run {

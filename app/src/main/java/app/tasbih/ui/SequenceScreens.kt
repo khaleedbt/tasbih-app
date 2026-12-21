@@ -266,8 +266,8 @@ private fun StepRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$number", style = MaterialTheme.typography.titleLarge, color = Palette.Green, modifier = Modifier.width(32.dp))
             Column(Modifier.weight(1f)) {
-                Text(zikr.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                zikr.transliteration?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, maxLines = 1) }
+                ScrollingLine(zikr.text, MaterialTheme.typography.titleMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                zikr.transliteration?.let { ScrollingLine(it, MaterialTheme.typography.bodyMedium, color = Palette.Muted) }
             }
             IconButton(onClick = onUp, enabled = canUp) { Icon(Icons.Rounded.KeyboardArrowUp, "Выше") }
             IconButton(onClick = onDown, enabled = canDown) { Icon(Icons.Rounded.KeyboardArrowDown, "Ниже") }

@@ -27,6 +27,7 @@ object Palette {
     val CardPurple = Brush.linearGradient(listOf(Color(0xFF6A58DE), Color(0xFFA68CE8)))
     val CardBlue = Brush.linearGradient(listOf(Color(0xFF2E8BD8), Color(0xFF6CC4EE)))
     val CardAmber = Brush.linearGradient(listOf(Color(0xFFE8992A), Color(0xFFF3C760)))
+    val CardTeal = Brush.linearGradient(listOf(Color(0xFF138A86), Color(0xFF4FC1B0)))
     val CardForest = Brush.linearGradient(listOf(Color(0xFF163E30), Color(0xFF2D5847)))
 
     val AccentGold = Color(0xFFE9CF8E)

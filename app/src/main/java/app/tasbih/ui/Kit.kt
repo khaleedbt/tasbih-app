@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -280,4 +282,34 @@ fun androidx.compose.foundation.layout.BoxScope.AddFab(description: String, onCl
         shape = CircleShape,
         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(24.dp).size(64.dp),
     ) { Icon(Icons.Rounded.Add, description, modifier = Modifier.size(30.dp)) }
+}
+
+/**
+ * Строка, которая не переносится и прокручивается пальцем, если не помещается.
+ * Арабский текст показывается с начала — с правого края.
+ */
+@Composable
+fun ScrollingLine(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    val rtl = remember(text) { isRtl(text) }
+    Text(
+        text,
+        style = style,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.fillMaxWidth()
+            .horizontalScroll(androidx.compose.foundation.rememberScrollState(), reverseScrolling = rtl),
+    )
+}
+
+/** Первая буква текста пишется справа налево (арабский, иврит). */
+fun isRtl(text: String): Boolean {
+    val c = text.firstOrNull { Character.isLetter(it) } ?: return false
+    val d = Character.getDirectionality(c)
+    return d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
 }
