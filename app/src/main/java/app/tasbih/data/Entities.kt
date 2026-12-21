@@ -105,3 +105,16 @@ data class RingDayEntity(
     val lastValue: Long,
     val updatedAt: Long,
 )
+
+/**
+ * Что изменилось на телефоне и ещё не отправлено на сервер. Заполняется триггерами SQLite
+ * (см. [SyncTriggers]) на любые вставки, правки и удаления — в том числе каскадные.
+ * [tbl] — имя коллекции на сервере, [id] — id записи (для пунктов — id родителя).
+ * Запись есть — отправляется целиком, записи нет — уходит как удаление.
+ */
+@Entity(tableName = "sync_change", primaryKeys = ["tbl", "id"])
+data class SyncChangeEntity(
+    val tbl: String,
+    val id: String,
+    val changedAt: Long,
+)

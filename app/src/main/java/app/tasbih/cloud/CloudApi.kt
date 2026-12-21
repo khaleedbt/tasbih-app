@@ -1,0 +1,82 @@
+package app.tasbih.cloud
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Ошибка сервера: [code] — HTTP-код, 0 — нет связи. */
+class CloudException(val code: Int, message: String) : IOException(message)
+
+/** HTTP-клиент Tasbih API. Без сторонних библиотек: HttpURLConnection и org.json. */
+class CloudApi(private val baseUrl: String, private val token: String? = null) {
+
+    suspend fun register(username: String, password: String): JSONObject =
+        call("POST", "/auth/register", JSONObject().put("username", username).put("password", password)) as JSONObject
+
+    suspend fun login(username: String, password: String): JSONObject =
+        call("POST", "/auth/login", JSONObject().put("username", username).put("password", password)) as JSONObject
+
+    suspend fun sync(body: JSONObject): JSONObject = call("POST", "/sync", body) as JSONObject
+
+    suspend fun putRingSettings(settings: JSONObject, updatedAt: Long): JSONObject =
+        call("PUT", "/ring/settings", JSONObject().put("settings", settings).put("updatedAt", updatedAt)) as JSONObject
+
+    suspend fun createShare(kind: String, itemId: String): JSONObject =
+        call("POST", "/shares", JSONObject().put("kind", kind).put("itemId", itemId)) as JSONObject
+
+    suspend fun importShare(token: String): JSONObject = call("POST", "/shares/$token/import", null) as JSONObject
+
+    suspend fun weeklyStats(tz: String, weekStart: String?): JSONObject {
+        val q = "tz=" + java.net.URLEncoder.encode(tz, "UTF-8") + (weekStart?.let { "&weekStart=$it" } ?: "")
+        return call("GET", "/stats/weekly?$q", null) as JSONObject
+    }
+
+    private suspend fun call(method: String, path: String, body: JSONObject?): Any = withContext(Dispatchers.IO) {
+        val conn = try {
+            URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
+        } catch (e: Exception) {
+            throw CloudException(0, "Неверный адрес сервера")
+        }
+        try {
+            conn.requestMethod = method
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
+            conn.setRequestProperty("Accept", "application/json")
+            token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
+            if (body != null || method == "POST") {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.outputStream.use { it.write((body ?: JSONObject()).toString().toByteArray()) }
+            }
+            val code = conn.responseCode
+            val text = (if (code < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code >= 400) throw CloudException(code, errorText(code, text))
+            when {
+                text.isBlank() -> JSONObject()
+                text.trimStart().startsWith("[") -> JSONArray(text)
+                else -> JSONObject(text)
+            }
+        } catch (e: CloudException) {
+            throw e
+        } catch (e: IOException) {
+            throw CloudException(0, "Нет связи с сервером")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun errorText(code: Int, body: String): String {
+        val detail = runCatching { JSONObject(body).get("detail") }.getOrNull()
+        val text = when (detail) {
+            is String -> detail
+            // Ошибки проверки полей FastAPI: [{loc, msg}, …].
+            is JSONArray -> detail.objects().joinToString("; ") { it.optString("msg") }
+            else -> null
+        }
+        return text?.takeIf { it.isNotBlank() } ?: "Ошибка сервера ($code)"
+    }
+}

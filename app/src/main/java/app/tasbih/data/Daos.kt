@@ -96,7 +96,8 @@ interface RingDayDao {
     @Query("SELECT * FROM ring_day ORDER BY day DESC")
     fun observeAll(): Flow<List<RingDayEntity>>
 
-    @Query("SELECT * FROM ring_day ORDER BY updatedAt DESC LIMIT 1")
+    // updatedAt = 0 — день, восстановленный с сервера: точкой отсчёта счётчика кольца он не служит.
+    @Query("SELECT * FROM ring_day WHERE updatedAt > 0 ORDER BY updatedAt DESC LIMIT 1")
     suspend fun latest(): RingDayEntity?
 
     @Query("SELECT * FROM ring_day WHERE day = :day")

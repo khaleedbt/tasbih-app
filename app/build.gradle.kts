@@ -82,4 +82,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // org.json в локальных тестах — заглушка Android; настоящая реализация для тестов CloudJson.
+    testImplementation("org.json:json:20250517")
 }

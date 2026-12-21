@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BluetoothConnected
@@ -81,6 +83,15 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Зикр", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+            val account by app.cloud.account.collectAsStateWithLifecycle()
+            androidx.compose.material3.IconButton(onClick = { nav.go(Route.Account) }) {
+                androidx.compose.material3.Icon(
+                    if (account.loggedIn) Icons.Rounded.AccountCircle
+                    else Icons.Rounded.PersonOutline,
+                    "Аккаунт",
+                    tint = if (account.lastError != null) Palette.Danger else Palette.Ink,
+                )
+            }
             RingChip(link) { nav.go(Route.Ring) }
         }
 

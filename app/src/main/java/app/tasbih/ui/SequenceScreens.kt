@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -142,7 +143,30 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     val total = visible.sumOf { it.target.toIntOrNull() ?: byId[it.zikrId]?.defaultTarget ?: 0 }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        ScreenHeader(if (id == null) "Новое поминание" else "Поминание", nav::back)
+        val account by app.cloud.account.collectAsStateWithLifecycle()
+        val context = androidx.compose.ui.platform.LocalContext.current
+        var sharing by remember { mutableStateOf(false) }
+        ScreenHeader(
+            if (id == null) "Новое поминание" else "Поминание", nav::back,
+            action = if (id != null && account.loggedIn) ({
+                IconButton(enabled = !sharing, onClick = {
+                    sharing = true
+                    scope.launch {
+                        try {
+                            val url = app.cloud.shareSequence(id)
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, "Поминание «$name» в Tasbih: $url")
+                            context.startActivity(android.content.Intent.createChooser(send, "Поделиться поминанием"))
+                        } catch (e: app.tasbih.cloud.CloudException) {
+                            android.widget.Toast.makeText(context, e.message, android.widget.Toast.LENGTH_LONG).show()
+                        } finally {
+                            sharing = false
+                        }
+                    }
+                }) { Icon(Icons.Rounded.Share, "Поделиться", tint = Palette.Ink) }
+            }) else null,
+        )
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 16.dp),

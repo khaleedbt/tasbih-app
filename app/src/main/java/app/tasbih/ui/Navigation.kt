@@ -36,6 +36,7 @@ sealed interface Route {
     data object History : Route { override val key = "history" }
     data object Ring : Route { override val key = "ring" }
     data object Memorize : Route { override val key = "memorize" }
+    data object Account : Route { override val key = "account" }
     /** Отладка: открывается семью нажатиями на строку «Прошивка» на экране кольца. */
     data object Debug : Route { override val key = "debug" }
 
@@ -49,6 +50,7 @@ sealed interface Route {
             key == "history" -> History
             key == "ring" -> Ring
             key == "memorize" -> Memorize
+            key == "account" -> Account
             key == "debug" -> Debug
             else -> Home
         }
@@ -115,6 +117,7 @@ fun TasbihRoot(app: TasbihApp) {
                 Route.History -> HistoryScreen(app, nav)
                 Route.Ring -> RingScreen(app, nav)
                 Route.Memorize -> MemorizeScreen(app, nav)
+                Route.Account -> AccountScreen(app, nav)
                 Route.Debug -> RingDiagnostics(app.controller, onBack = nav::back)
             }
         }

@@ -1,0 +1,409 @@
+package app.tasbih.cloud
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.withTransaction
+import app.tasbih.data.AppDatabase
+import app.tasbih.data.SessionStatus
+import app.tasbih.data.SyncChangeEntity
+import app.tasbih.diag.DiagnosticLog
+import app.tasbih.diag.LogSource
+import app.tasbih.memorize.remote.MemorizeMerge
+import app.tasbih.memorize.remote.toDto
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Аккаунт на сервере. [cursor] = null — первая синхронизация ещё не прошла. */
+data class CloudAccount(
+    val server: String = "",
+    val username: String? = null,
+    val token: String? = null,
+    val cursor: Long? = null,
+    val lastSyncAt: Long? = null,
+    val lastError: String? = null,
+) {
+    val loggedIn get() = token != null
+}
+
+private val Context.cloudStore by preferencesDataStore(name = "cloud")
+
+/**
+ * Синхронизация с сервером: отправить изменения с телефона, забрать новое.
+ * Правило то же, что на сервере: побеждает более позднее updatedAt.
+ * Открытое занятие на телефоне с сервера никогда не перезаписывается.
+ */
+class CloudSync(
+    context: Context,
+    private val db: AppDatabase,
+    private val scope: CoroutineScope,
+    private val log: DiagnosticLog,
+    /** Настройки кольца для сохранения на сервере; null — кольцо ещё не прочитано. */
+    private val ringSettings: () -> JSONObject?,
+) {
+    private object Keys {
+        val server = stringPreferencesKey("server")
+        val username = stringPreferencesKey("username")
+        val token = stringPreferencesKey("token")
+        val cursor = longPreferencesKey("cursor")
+        val lastSyncAt = longPreferencesKey("last_sync_at")
+        val lastError = stringPreferencesKey("last_error")
+        val ringHash = stringPreferencesKey("ring_settings_hash")
+    }
+
+    private val store = context.applicationContext.cloudStore
+    private val dao = db.cloud()
+    private val mutex = Mutex()
+
+    val account: StateFlow<CloudAccount> = store.data.map { p ->
+        CloudAccount(p[Keys.server].orEmpty(), p[Keys.username], p[Keys.token], p[Keys.cursor], p[Keys.lastSyncAt], p[Keys.lastError])
+    }.stateIn(scope, SharingStarted.Eagerly, CloudAccount())
+
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
+
+    /** Синхронизировать при запуске и через минуту после изменений; при ошибке — повтор раз в 5 минут. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun start() {
+        scope.launch { if (current().loggedIn) syncNow("запуск") }
+        scope.launch {
+            combine(account.map { it.loggedIn }, dao.observePending(), dao.observeMemorizeDirty()) { on, a, b -> on && a + b > 0 }
+                .distinctUntilChanged()
+                .collectLatest { need ->
+                    if (!need) return@collectLatest
+                    delay(CHANGES_DELAY_MS)
+                    while (!syncNow("изменения") && current().loggedIn) delay(RETRY_DELAY_MS)
+                }
+        }
+    }
+
+    private suspend fun current() = store.data.first().let { p ->
+        CloudAccount(p[Keys.server].orEmpty(), p[Keys.username], p[Keys.token], p[Keys.cursor])
+    }
+
+    // ------------------------------------------------------------------ аккаунт
+
+    /** Вход или регистрация. Всё, что уже есть на телефоне, ставится в очередь на отправку. */
+    suspend fun login(server: String, username: String, password: String, register: Boolean) {
+        val url = server.trim().trimEnd('/')
+        val api = CloudApi(url)
+        val r = if (register) api.register(username.trim(), password) else api.login(username.trim(), password)
+        store.edit {
+            it[Keys.server] = url
+            it[Keys.token] = r.getString("accessToken")
+            it[Keys.username] = r.getJSONObject("user").getString("username")
+            it.remove(Keys.cursor)
+            it.remove(Keys.lastError)
+            it.remove(Keys.ringHash)
+        }
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            dao.enqueueZikrs(now); dao.enqueueSequences(now); dao.enqueueSessions(now); dao.enqueueRingDays(now)
+            dao.markAllMemorizeDirty()
+        }
+        log.info(LogSource.APP, "Аккаунт: ${if (register) "регистрация" else "вход"} ${r.getJSONObject("user").getString("username")}")
+        scope.launch { syncNow("вход") }
+    }
+
+    /** Выход: данные на телефоне остаются. */
+    suspend fun logout() {
+        store.edit {
+            it.remove(Keys.token); it.remove(Keys.username); it.remove(Keys.cursor); it.remove(Keys.lastError)
+        }
+        log.info(LogSource.APP, "Аккаунт: выход")
+    }
+
+    // ------------------------------------------------------------------ поделиться
+
+    /** Ссылка на поминание. Сначала синхронизация — чтобы сервер знал последнюю версию. */
+    suspend fun shareSequence(id: String): String {
+        val acc = current()
+        val token = acc.token ?: throw CloudException(401, "Войдите в аккаунт")
+        if (!syncNow("поделиться")) throw CloudException(0, account.value.lastError ?: "Не удалось синхронизировать")
+        return CloudApi(acc.server, token).createShare("sequence", id).getString("url")
+    }
+
+    /** Добавить себе по ссылке; возвращает вид записи («dua» или «sequence»). */
+    suspend fun importLink(link: String): String {
+        val acc = current()
+        val token = acc.token ?: throw CloudException(401, "Войдите в аккаунт")
+        val shareToken = link.trim().substringAfterLast("/shares/").substringBefore('?').substringBefore('/').trim()
+        if (shareToken.isEmpty() || shareToken.contains(' ')) throw CloudException(400, "Это не ссылка Tasbih")
+        val kind = CloudApi(acc.server, token).importShare(shareToken).getString("kind")
+        syncNow("добавлено по ссылке")
+        return kind
+    }
+
+    suspend fun weeklyStats(tz: String, weekStart: String?): JSONObject {
+        val acc = current()
+        return CloudApi(acc.server, acc.token ?: throw CloudException(401, "Войдите в аккаунт")).weeklyStats(tz, weekStart)
+    }
+
+    // ------------------------------------------------------------------ синхронизация
+
+    /** true — прошла успешно (или делать нечего, потому что вход не выполнен). */
+    suspend fun syncNow(reason: String): Boolean = mutex.withLock {
+        val acc = current()
+        val token = acc.token ?: return@withLock true
+        _syncing.value = true
+        try {
+            val api = CloudApi(acc.server, token)
+            var cursor = acc.cursor
+            var sent = 0
+            var received = 0
+            if (cursor == null) {
+                // Первая синхронизация: сначала забрать то, что уже есть в аккаунте, и объединить одинаковое,
+                // чтобы стартовые зикры с двух телефонов не задвоились.
+                val (c, n) = pullAll(api, null, merge = true)
+                cursor = c; received += n
+            }
+            var memo = db.memorize().dirty()
+            while (true) {
+                val batch = dao.pending(BATCH)
+                if (batch.isEmpty() && memo.isEmpty()) break
+                val (body, count) = buildPush(batch, memo, cursor)
+                val resp = api.sync(body)
+                val sentMemo = memo
+                received += db.withTransaction {
+                    batch.forEach { dao.sent(it.tbl, it.id, it.changedAt) }
+                    clearMemorizeDirty(sentMemo)
+                    apply(resp, merge = false)
+                }
+                sent += count
+                memo = emptyList()
+                cursor = resp.getLong("cursor")
+                if (resp.optBoolean("hasMore")) {
+                    val (c, n) = pullAll(api, cursor, merge = false)
+                    cursor = c; received += n
+                }
+                if (batch.size < BATCH) break
+            }
+            if (sent == 0 && acc.cursor != null) {
+                val (c, n) = pullAll(api, cursor, merge = false)
+                cursor = c; received += n
+            }
+            pushRingSettings(api)
+            store.edit {
+                it[Keys.cursor] = cursor!!
+                it[Keys.lastSyncAt] = System.currentTimeMillis()
+                it.remove(Keys.lastError)
+            }
+            if (sent + received > 0) log.info(LogSource.APP, "Синхронизация ($reason): отправлено $sent, получено $received")
+            true
+        } catch (e: CloudException) {
+            val text = if (e.code == 401) "Войдите снова" else e.message ?: "Ошибка"
+            store.edit {
+                it[Keys.lastError] = text
+                if (e.code == 401) { it.remove(Keys.token); it.remove(Keys.cursor) }
+            }
+            log.warn(LogSource.APP, "Синхронизация ($reason) не удалась: $text")
+            false
+        } catch (e: org.json.JSONException) {
+            store.edit { it[Keys.lastError] = "Непонятный ответ сервера" }
+            log.error(LogSource.APP, "Синхронизация ($reason): непонятный ответ сервера: ${e.message}")
+            false
+        } finally {
+            _syncing.value = false
+        }
+    }
+
+    private suspend fun pullAll(api: CloudApi, since: Long?, merge: Boolean): Pair<Long, Int> {
+        var cursor = since
+        var received = 0
+        do {
+            val resp = api.sync(JSONObject().put("since", cursor ?: JSONObject.NULL))
+            received += db.withTransaction { apply(resp, merge) }
+            cursor = resp.getLong("cursor")
+        } while (resp.optBoolean("hasMore"))
+        return (cursor ?: 0L) to received
+    }
+
+    private suspend fun buildPush(
+        batch: List<SyncChangeEntity>, memo: List<app.tasbih.memorize.MemorizeItemEntity>, cursor: Long?,
+    ): Pair<JSONObject, Int> {
+        val changes = JSONObject()
+        val deletions = JSONArray()
+        val byTbl = batch.groupBy { it.tbl }
+        fun deleted(tbl: String, found: Set<String>) =
+            byTbl[tbl].orEmpty().filter { it.id !in found }.forEach { deletions.put(CloudJson.deletion(tbl, it.id, it.changedAt)) }
+
+        byTbl["zikrs"]?.map { it.id }?.let { ids ->
+            val rows = dao.zikrs(ids)
+            changes.put("zikrs", JSONArray(rows.map(CloudJson::zikr)))
+            deleted("zikrs", rows.map { it.id }.toSet())
+        }
+        byTbl["sequences"]?.map { it.id }?.let { ids ->
+            val rows = dao.sequences(ids)
+            val items = dao.sequenceItems(ids).groupBy { it.sequenceId }
+            changes.put("sequences", JSONArray(rows.map { CloudJson.sequence(it, items[it.id].orEmpty()) }))
+            deleted("sequences", rows.map { it.id }.toSet())
+        }
+        byTbl["sessions"]?.map { it.id }?.let { ids ->
+            val rows = dao.sessions(ids)
+            val items = dao.sessionItems(ids).groupBy { it.sessionId }
+            changes.put("sessions", JSONArray(rows.map { CloudJson.session(it, items[it.id].orEmpty()) }))
+            deleted("sessions", rows.map { it.id }.toSet())
+        }
+        byTbl["ringDays"]?.map { it.id }?.let { ids ->
+            val rows = dao.ringDays(ids).filter { it.updatedAt > 0 }
+            changes.put("ringDays", JSONArray(rows.map(CloudJson::ringDay)))
+        }
+        if (memo.isNotEmpty()) changes.put("memorize", JSONArray(memo.map { CloudJson.memorize(it.toDto()) }))
+
+        val body = JSONObject().put("since", cursor ?: JSONObject.NULL).put("changes", changes).put("deletions", deletions)
+        return body to batch.size + memo.size
+    }
+
+    private suspend fun clearMemorizeDirty(sent: List<app.tasbih.memorize.MemorizeItemEntity>) {
+        val memoDao = db.memorize()
+        memoDao.upsertAll(sent.mapNotNull { s -> memoDao.get(s.id)?.takeIf { it.updatedAt == s.updatedAt }?.copy(dirty = false) })
+    }
+
+    /** Применить изменения из ответа сервера. Вызывается внутри транзакции. Возвращает, сколько записей принято. */
+    private suspend fun apply(resp: JSONObject, merge: Boolean): Int {
+        val ch = resp.optJSONObject("changes") ?: return 0
+        var applied = 0
+        val zikrDao = db.zikrs()
+        val sequenceDao = db.sequences()
+        val sessionDao = db.sessions()
+
+        // Зикры.
+        val zikrs = ch.optJSONArray("zikrs").objects()
+        val remoteZikrIds = zikrs.map { it.getString("id") }.toSet()
+        val twins = if (merge) dao.zikrs().filter { it.id !in remoteZikrIds }.toMutableList() else mutableListOf()
+        val doneZikrs = mutableListOf<String>()
+        for (o in zikrs) {
+            val id = o.getString("id")
+            val local = zikrDao.get(id)
+            if (!o.isNull("deletedAt")) {
+                if (local != null && local.updatedAt <= o.getLong("deletedAt")) { zikrDao.delete(id); doneZikrs += id; applied++ }
+                continue
+            }
+            val remote = CloudJson.zikr(o)
+            if (local != null && local.updatedAt > remote.updatedAt) continue
+            zikrDao.upsert(remote)
+            doneZikrs += id; applied++
+            if (local == null) {
+                val twin = twins.firstOrNull { it.text == remote.text && it.transliteration == remote.transliteration } ?: continue
+                twins.remove(twin)
+                dao.remapSequenceZikr(twin.id, id)
+                dao.remapSessionZikr(twin.id, id)
+                zikrDao.delete(twin.id)
+            }
+        }
+        if (doneZikrs.isNotEmpty()) dao.forget("zikrs", doneZikrs)
+
+        // Поминания.
+        val sequences = ch.optJSONArray("sequences").objects()
+        val remoteSeqIds = sequences.map { it.getString("id") }.toSet()
+        val seqTwins = if (merge) {
+            val items = dao.allSequenceItems().groupBy { it.sequenceId }
+            dao.sequences().filter { it.id !in remoteSeqIds }.map { it to items[it.id].orEmpty().map { i -> i.zikrId to i.target } }.toMutableList()
+        } else mutableListOf()
+        val doneSeqs = mutableListOf<String>()
+        for (o in sequences) {
+            val id = o.getString("id")
+            val local = sequenceDao.get(id)
+            if (!o.isNull("deletedAt")) {
+                if (local != null && local.updatedAt <= o.getLong("deletedAt")) { sequenceDao.delete(id); doneSeqs += id; applied++ }
+                continue
+            }
+            val (remote, items) = CloudJson.sequence(o)
+            if (local != null && local.updatedAt > remote.updatedAt) continue
+            val known = items.filter { zikrDao.get(it.zikrId) != null }.mapIndexed { i, it -> it.copy(position = i) }
+            sequenceDao.upsert(remote)
+            sequenceDao.deleteItems(id)
+            sequenceDao.insertItems(known)
+            doneSeqs += id; applied++
+            if (local == null) {
+                val steps = known.map { it.zikrId to it.target }
+                val twin = seqTwins.firstOrNull { (s, st) -> s.name == remote.name && st == steps } ?: continue
+                seqTwins.remove(twin)
+                dao.remapSessionSequence(twin.first.id, id)
+                sequenceDao.delete(twin.first.id)
+            }
+        }
+        if (doneSeqs.isNotEmpty()) dao.forget("sequences", doneSeqs)
+
+        // История занятий. Открытое занятие на телефоне не трогаем, открытые с другого устройства не заводим.
+        val doneSessions = mutableListOf<String>()
+        for (o in ch.optJSONArray("sessions").objects()) {
+            val id = o.getString("id")
+            val local = sessionDao.get(id)
+            if (local != null && (local.status == SessionStatus.ACTIVE || local.status == SessionStatus.PAUSED)) continue
+            if (!o.isNull("deletedAt")) {
+                if (local != null && local.updatedAt <= o.getLong("deletedAt")) { sessionDao.delete(id); doneSessions += id; applied++ }
+                continue
+            }
+            val (remote, items) = CloudJson.session(o, local)
+            if (local == null && (remote.status == SessionStatus.ACTIVE || remote.status == SessionStatus.PAUSED)) continue
+            if (local != null && local.updatedAt > remote.updatedAt) continue
+            sessionDao.upsert(remote)
+            dao.deleteSessionItems(id)
+            sessionDao.upsertItems(items)
+            doneSessions += id; applied++
+        }
+        if (doneSessions.isNotEmpty()) dao.forget("sessions", doneSessions)
+
+        // Нажатия на кольце: телефон с кольцом — главный, с сервера берём только дни, которых здесь нет.
+        val doneDays = mutableListOf<String>()
+        for (o in ch.optJSONArray("ringDays").objects()) {
+            if (!o.isNull("deletedAt")) continue
+            val day = CloudJson.ringDay(o)
+            if (db.ringDays().get(day.day) != null) continue
+            db.ringDays().upsert(day)
+            doneDays += day.day; applied++
+        }
+        if (doneDays.isNotEmpty()) dao.forget("ringDays", doneDays)
+
+        // Заучивание: своя отметка dirty, слияние как в MemorizeMerge.
+        val memoDao = db.memorize()
+        val memo = ch.optJSONArray("memorize").objects().mapNotNull { o ->
+            val dto = CloudJson.memorize(o)
+            MemorizeMerge.merge(memoDao.get(dto.id), dto)
+        }
+        if (memo.isNotEmpty()) { memoDao.upsertAll(memo); applied += memo.size }
+        return applied
+    }
+
+    // ------------------------------------------------------------------ настройки кольца
+
+    private suspend fun pushRingSettings(api: CloudApi) {
+        val settings = ringSettings() ?: return
+        val hash = settings.toString()
+        if (store.data.first()[Keys.ringHash] == hash) return
+        try {
+            api.putRingSettings(settings, System.currentTimeMillis())
+            store.edit { it[Keys.ringHash] = hash }
+        } catch (e: CloudException) {
+            if (e.code == 0 || e.code == 401) throw e
+            // Сервер не принял настройки — не повод останавливать синхронизацию остального.
+            log.warn(LogSource.APP, "Настройки кольца не сохранены на сервере: ${e.message}")
+            store.edit { it[Keys.ringHash] = hash }
+        }
+    }
+
+    private companion object {
+        const val BATCH = 300
+        const val CHANGES_DELAY_MS = 60_000L
+        const val RETRY_DELAY_MS = 5 * 60_000L
+    }
+}

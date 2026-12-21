@@ -54,11 +54,17 @@ class TasbihApp : Application() {
 
     val sessions: SessionController by lazy { SessionController(appScope, repository, controller, log) }
 
+    /** Аккаунт и синхронизация с сервером. */
+    val cloud: app.tasbih.cloud.CloudSync by lazy {
+        app.tasbih.cloud.CloudSync(this, database, appScope, log) { app.tasbih.cloud.RingSettingsSnapshot.of(controller) }
+    }
+
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         log.persistTo(filesDir)
         ringTaps // начать запись нажатий сразу, до первого экрана
+        cloud.start()
         // Уведомление на телефоне, когда цель зикра выполнена.
         val notifier = ZikrNotifier(this)
         appScope.launch { sessions.events.collect(notifier::onEvent) }
@@ -84,6 +90,8 @@ class TasbihApp : Application() {
                 if (e is app.tasbih.session.SessionEvent.Finished && e.kind == app.tasbih.data.SessionKind.MEMORIZE) {
                     e.sourceId?.let { memorize.markCompleted(it) }
                 }
+                // Занятие закончено — сразу на сервер, не дожидаясь минуты.
+                if (e is app.tasbih.session.SessionEvent.Finished) cloud.syncNow("занятие закончено")
             }
         }
 
