@@ -1,0 +1,8 @@
+[Unit]
+Description=Tasbih API: копия базы
+
+[Service]
+Type=oneshot
+User=tasbih
+Group=tasbih
+ExecStart=/opt/tasbih-api/.venv/bin/python /opt/tasbih-api/deploy/backup.py
