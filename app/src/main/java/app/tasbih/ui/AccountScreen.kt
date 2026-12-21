@@ -127,22 +127,6 @@ fun AccountScreen(app: TasbihApp, nav: Navigator) {
                     }
                 }
 
-                Text("Поминание от друга", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-                Text(
-                    "Если вам прислали ссылку на поминание (кнопка «Поделиться» на экране поминания), " +
-                        "вставьте её сюда — поминание и его зикры добавятся к вашим.",
-                    style = MaterialTheme.typography.bodySmall, color = Palette.Muted,
-                )
-                var link by rememberSaveable { mutableStateOf("") }
-                Field("Ссылка", link, { link = it.trim() }, placeholder = "https://tasbih.batipy.dev/shares/…",
-                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                SecondaryButton("Добавить", Modifier.fillMaxWidth()) {
-                    if (link.isNotBlank()) run {
-                        val kind = app.cloud.importLink(link)
-                        link = ""
-                        Toast.makeText(context, if (kind == "sequence") "Поминание добавлено" else "Дуа добавлено", Toast.LENGTH_SHORT).show()
-                    }
-                }
                 error?.let { Text(it, color = Palette.Danger) }
 
                 SecondaryButton("Выйти", Modifier.fillMaxWidth().padding(top = 12.dp), color = Palette.Danger) {

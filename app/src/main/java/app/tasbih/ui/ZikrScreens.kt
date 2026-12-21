@@ -1,5 +1,9 @@
 package app.tasbih.ui
 
+import androidx.compose.runtime.remember
+import app.tasbih.cloud.SharedKind
+import app.tasbih.data.zikrLabel
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -57,7 +61,9 @@ fun ZikrListScreen(app: TasbihApp, nav: Navigator) {
     val zikrs by app.repository.zikrs.collectAsStateWithLifecycle(emptyList())
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Мои зикры", nav::back)
+        var entering by remember { mutableStateOf(false) }
+        ScreenHeader("Мои зикры", nav::back, action = { EnterCodeButton { entering = true } })
+        if (entering) EnterCodeDialog(app, nav) { entering = false }
         LazyColumn(
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -115,7 +121,16 @@ fun ZikrEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     val canSave = text.isNotBlank() && targetOk
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        ScreenHeader(if (id == null) "Новый зикр" else "Зикр", nav::back)
+        var sharing by remember { mutableStateOf(false) }
+        ScreenHeader(
+            if (id == null) "Новый зикр" else "Зикр", nav::back,
+            action = if (id != null) ({
+                IconButton(onClick = { sharing = true }) { Icon(Icons.Rounded.Share, "Поделиться", tint = Palette.Ink) }
+            }) else null,
+        )
+        if (sharing && id != null) {
+            ShareCodeDialog(app, SharedKind.ZIKR, id, zikrLabel(text, translit.ifBlank { null })) { sharing = false }
+        }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

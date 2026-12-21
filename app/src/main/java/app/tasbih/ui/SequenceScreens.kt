@@ -2,6 +2,7 @@
 
 package app.tasbih.ui
 
+import app.tasbih.cloud.SharedKind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,7 +69,9 @@ fun SequenceListScreen(app: TasbihApp, nav: Navigator) {
     val sequences by app.repository.sequences.collectAsStateWithLifecycle(emptyList())
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Поминания", nav::back)
+        var entering by remember { mutableStateOf(false) }
+        ScreenHeader("Поминания", nav::back, action = { EnterCodeButton { entering = true } })
+        if (entering) EnterCodeDialog(app, nav) { entering = false }
         LazyColumn(
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 112.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -143,30 +146,16 @@ fun SequenceEditScreen(app: TasbihApp, nav: Navigator, id: String?) {
     val total = visible.sumOf { it.target.toIntOrNull() ?: byId[it.zikrId]?.defaultTarget ?: 0 }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        val account by app.cloud.account.collectAsStateWithLifecycle()
-        val context = androidx.compose.ui.platform.LocalContext.current
         var sharing by remember { mutableStateOf(false) }
         ScreenHeader(
             if (id == null) "Новое поминание" else "Поминание", nav::back,
-            action = if (id != null && account.loggedIn) ({
-                IconButton(enabled = !sharing, onClick = {
-                    sharing = true
-                    scope.launch {
-                        try {
-                            val url = app.cloud.shareSequence(id)
-                            val send = android.content.Intent(android.content.Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(android.content.Intent.EXTRA_TEXT, "Поминание «$name» в Tasbih: $url")
-                            context.startActivity(android.content.Intent.createChooser(send, "Поделиться поминанием"))
-                        } catch (e: app.tasbih.cloud.CloudException) {
-                            android.widget.Toast.makeText(context, e.message, android.widget.Toast.LENGTH_LONG).show()
-                        } finally {
-                            sharing = false
-                        }
-                    }
-                }) { Icon(Icons.Rounded.Share, "Поделиться", tint = Palette.Ink) }
+            action = if (id != null) ({
+                IconButton(onClick = { sharing = true }) { Icon(Icons.Rounded.Share, "Поделиться", tint = Palette.Ink) }
             }) else null,
         )
+        if (sharing && id != null) {
+            ShareCodeDialog(app, SharedKind.SEQUENCE, id, name) { sharing = false }
+        }
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 16.dp),

@@ -165,23 +165,32 @@ class CloudSync(
 
     // ------------------------------------------------------------------ поделиться
 
-    /** Ссылка на поминание. Сначала синхронизация — чтобы сервер знал последнюю версию. */
-    suspend fun shareSequence(id: String): String {
-        val acc = current()
-        val token = acc.token ?: throw CloudException(401, "Войдите в аккаунт")
-        if (!syncNow("поделиться")) throw CloudException(0, account.value.lastError ?: "Не удалось синхронизировать")
-        return CloudApi(acc.server, token).createShare("sequence", id).getString("url")
+    /** Без аккаунта поделиться и добавить нельзя — заводим его сами, без регистрации. */
+    private suspend fun ensureAccount(): CloudAccount {
+        if (!current().loggedIn) loginGuest()
+        return current()
     }
 
-    /** Добавить себе по ссылке; возвращает вид записи («dua» или «sequence»). */
-    suspend fun importLink(link: String): String {
-        val acc = current()
-        val token = acc.token ?: throw CloudException(401, "Войдите в аккаунт")
-        val shareToken = link.trim().substringAfterLast("/shares/").substringBefore('?').substringBefore('/').trim()
-        if (shareToken.isEmpty() || shareToken.contains(' ')) throw CloudException(400, "Это не ссылка Tasbih")
-        val kind = CloudApi(acc.server, token).importShare(shareToken).getString("kind")
-        syncNow("добавлено по ссылке")
-        return kind
+    /**
+     * Код из 7 знаков для зикра ([SharedKind.ZIKR]) или поминания ([SharedKind.SEQUENCE]).
+     * Сначала синхронизация — чтобы сервер знал последнюю версию. Повторно — тот же код.
+     */
+    suspend fun shareCode(kind: SharedKind, id: String): String {
+        val acc = ensureAccount()
+        if (!syncNow("поделиться")) throw CloudException(0, account.value.lastError ?: "Не удалось синхронизировать")
+        return CloudApi(acc.server, current().token).createShare(kind.api, id).getString("code")
+    }
+
+    /** Что лежит под кодом — показать перед добавлением. Вход не нужен. */
+    suspend fun preview(code: String): SharedPreview =
+        SharedPreview.parse(CloudApi(current().server).openShare(SharedPreview.normalize(code)))
+
+    /** Добавить себе по коду. Возвращает вид и id добавленного (уже на телефоне). */
+    suspend fun importCode(code: String): Pair<SharedKind, String> {
+        val acc = ensureAccount()
+        val r = CloudApi(acc.server, current().token).importShare(SharedPreview.normalize(code))
+        syncNow("добавлено по коду")
+        return SharedKind.of(r.getString("kind")) to r.getString("itemId")
     }
 
     suspend fun weeklyStats(tz: String, weekStart: String?): JSONObject {

@@ -35,6 +35,8 @@ class CloudApi(private val baseUrl: String, private val token: String? = null) {
     suspend fun createShare(kind: String, itemId: String): JSONObject =
         call("POST", "/shares", JSONObject().put("kind", kind).put("itemId", itemId)) as JSONObject
 
+    suspend fun openShare(code: String): JSONObject = call("GET", "/shares/$code", null) as JSONObject
+
     suspend fun importShare(token: String): JSONObject = call("POST", "/shares/$token/import", null) as JSONObject
 
     suspend fun weeklyStats(tz: String, weekStart: String?): JSONObject {
