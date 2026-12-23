@@ -24,6 +24,10 @@
 
     <!-- Аккаунт и синхронизация с сервером Tasbih. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Синхронизация, как только появилась сеть. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Короткая пауза перед новым заданием на кольце не должна застревать во сне -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 

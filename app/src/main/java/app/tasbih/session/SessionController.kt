@@ -44,6 +44,8 @@ class SessionController(
     private val repo: ZikrRepository,
     private val ring: RingController,
     private val log: DiagnosticLog,
+    /** Не дать процессору уснуть на время короткой паузы: во сне delay() стоит. */
+    private val stayAwake: (Long) -> AutoCloseable = { AutoCloseable {} },
 ) {
     private val _current = MutableStateFlow<Session?>(null)
     val current: StateFlow<Session?> = _current.asStateFlow()
@@ -105,7 +107,9 @@ class SessionController(
         }
         if (ringTask != null) {
             // Цель только что набрана: дать кольцу довибрировать, потом менять задание.
-            kotlinx.coroutines.delay(1_500)
+            // Телефон с погашенным экраном засыпает между событиями BLE, и delay() не идёт:
+            // 23 декабря пауза растянулась на 5 с, нажатие ушло мимо задания.
+            stayAwake(5_000).use { kotlinx.coroutines.delay(1_500) }
             if (ring.link.value.phase != LinkPhase.READY) return
             s = _current.value
         }
@@ -146,7 +150,7 @@ class SessionController(
                 ) {
                     val add = minOf(change.count, item.target - item.counted)
                     log.info(LogSource.APP, "Q20: задание на кольце выполнено, досчитываю $add (без отдельных нажатий: ${change.count})")
-                    if (add > 0) apply(s, add, ringValue = reconciler.last)
+                    if (add > 0) apply(s, add, ringValue = reconciler.last, source = "кольцо, Q20")
                 }
             }
             return
@@ -162,14 +166,18 @@ class SessionController(
             }
             when (change) {
                 RingCountReconciler.Change.None -> Unit
-                is RingCountReconciler.Change.Baseline -> save(s.copy(ringLastCount = e.value))
-                is RingCountReconciler.Change.Delta -> apply(s, change.count, ringValue = e.value)
+                is RingCountReconciler.Change.Baseline -> {
+                    log.info(LogSource.APP, "Счёт: точка отсчёта кольца ${e.value} (было ${s.ringLastCount ?: "—"}), занятие не меняется")
+                    save(s.copy(ringLastCount = e.value))
+                }
+                is RingCountReconciler.Change.Delta ->
+                    apply(s, change.count, ringValue = e.value, source = "кольцо: общий ${e.base}, задание ${e.value - e.base}" + if (e.fromSnapshot) ", Q12" else "")
                 is RingCountReconciler.Change.Reset -> {
                     val title = s.current?.label ?: s.title
                     log.info(LogSource.APP, "Кольцо сброшено (${change.from} → ${e.value}): сбрасываю текущий зикр «$title»")
                     val reset = resetCurrentItem(s)
                     _events.tryEmit(SessionEvent.RingReset(title))
-                    apply(reset, change.countSinceReset, ringValue = e.value)
+                    apply(reset, change.countSinceReset, ringValue = e.value, source = "кольцо после сброса")
                 }
             }
         }
@@ -212,7 +220,7 @@ class SessionController(
             mutex.withLock {
                 val s = _current.value ?: return@withLock
                 // Счёт с экрана — задание на кольце (если было) уже не совпадает с остатком.
-                if (s.status == SessionStatus.ACTIVE) apply(s.copy(ringTaskIndex = null, ringTaskGoal = null), 1, ringValue = s.ringLastCount)
+                if (s.status == SessionStatus.ACTIVE) apply(s.copy(ringTaskIndex = null, ringTaskGoal = null), 1, ringValue = s.ringLastCount, source = "экран")
             }
         }
         return true
@@ -228,7 +236,13 @@ class SessionController(
     /** Сбросить текущий пункт вручную. */
     fun resetCurrent() {
         scope.launch {
-            mutex.withLock { _current.value?.let { save(resetCurrentItem(it)) } }
+            mutex.withLock {
+                _current.value?.let {
+                    val reset = resetCurrentItem(it)
+                    log.info(LogSource.APP, "Счёт: сброшен вручную, ${position(it)} → ${position(reset)}")
+                    save(reset)
+                }
+            }
         }
     }
 
@@ -274,7 +288,14 @@ class SessionController(
 
     // ------------------------------------------------------------------ подсчёт
 
-    private suspend fun apply(s: Session, delta: Int, ringValue: Long?) {
+    /** Где занятие сейчас: «пункт 2/11 «…» 5 из 33» — для журнала. */
+    private fun position(s: Session): String {
+        val item = s.current ?: return "завершено (${s.items.size}/${s.items.size})"
+        return "пункт ${s.currentIndex + 1}/${s.items.size} «${item.label.take(30)}» ${item.counted} из ${item.target}"
+    }
+
+    /** [source] — откуда повторения (кольцо, экран): пишется в журнал вместе с «было → стало». */
+    private suspend fun apply(s: Session, delta: Int, ringValue: Long?, source: String) {
         val t = now()
         val result = SessionEngine.add(s.toEngine(), delta, t)
         val items = s.items.mapIndexed { i, item ->
@@ -291,6 +312,7 @@ class SessionController(
             ringLastCount = ringValue,
         )
         save(updated)
+        log.info(LogSource.APP, "Счёт +$delta ($source): ${position(s)} → ${position(updated)}")
         for (i in result.completed) {
             _events.tryEmit(SessionEvent.ItemCompleted(items[i].label, items.getOrNull(i + 1)?.label))
         }

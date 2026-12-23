@@ -24,4 +24,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        // Открыли приложение — догнать синхронизацию, если прошлая не удалась или была давно.
+        (application as TasbihApp).cloud.requestSync("приложение открыто")
+    }
 }

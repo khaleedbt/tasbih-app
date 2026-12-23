@@ -11,7 +11,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** Ошибка сервера: [code] — HTTP-код, 0 — нет связи. */
-class CloudException(val code: Int, message: String) : IOException(message)
+class CloudException(val code: Int, message: String, cause: Throwable? = null) : IOException(message, cause) {
+    /** Для журнала: что на самом деле случилось (класс и текст исходной ошибки). */
+    val detail: String? get() = cause?.let { "${it.javaClass.simpleName}: ${it.message ?: "—"}" }
+}
 
 /**
  * HTTP-клиент Tasbih API. Без сторонних библиотек: HttpURLConnection и org.json.
@@ -49,7 +52,16 @@ class CloudApi(private val res: Resources, private val baseUrl: String, private 
         return call("GET", "/stats/weekly?$q", null) as JSONObject
     }
 
-    private suspend fun call(method: String, path: String, body: JSONObject?): Any = withContext(Dispatchers.IO) {
+    /** Журнал диагностики: [gzipped] — текст в gzip. */
+    suspend fun uploadLog(gzipped: ByteArray, device: String, appVersion: String, fromMs: Long, toMs: Long): JSONObject {
+        val enc = { v: String -> java.net.URLEncoder.encode(v, "UTF-8") }
+        val q = "device=${enc(device.take(100))}&appVersion=${enc(appVersion.take(32))}&fromMs=$fromMs&toMs=$toMs"
+        return call("POST", "/diag/logs?$q", null, raw = gzipped, rawType = "application/gzip") as JSONObject
+    }
+
+    private suspend fun call(
+        method: String, path: String, body: JSONObject?, raw: ByteArray? = null, rawType: String? = null,
+    ): Any = withContext(Dispatchers.IO) {
         val conn = try {
             URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         } catch (e: Exception) {
@@ -62,7 +74,12 @@ class CloudApi(private val res: Resources, private val baseUrl: String, private 
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Accept-Language", res.configuration.locales[0].toLanguageTag())
             token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
-            if (body != null || method == "POST") {
+            if (raw != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", rawType ?: "application/octet-stream")
+                conn.setFixedLengthStreamingMode(raw.size)
+                conn.outputStream.use { it.write(raw) }
+            } else if (body != null || method == "POST") {
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 conn.outputStream.use { it.write((body ?: JSONObject()).toString().toByteArray()) }
@@ -78,7 +95,7 @@ class CloudApi(private val res: Resources, private val baseUrl: String, private 
         } catch (e: CloudException) {
             throw e
         } catch (e: IOException) {
-            throw CloudException(0, res.getString(R.string.err_no_connection))
+            throw CloudException(0, res.getString(R.string.err_no_connection), e)
         } finally {
             conn.disconnect()
         }

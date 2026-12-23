@@ -53,7 +53,13 @@ class TasbihApp : Application() {
         app.tasbih.session.RingTapLog(appScope, database.ringDays(), controller.countEvents)
     }
 
-    val sessions: SessionController by lazy { SessionController(appScope, repository, controller, log) }
+    val sessions: SessionController by lazy { SessionController(appScope, repository, controller, log) { ms ->
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            val lock = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "tasbih:ringTask")
+            lock.acquire(ms)
+            AutoCloseable { if (lock.isHeld) lock.release() }
+        }
+    }
 
     /** Аккаунт и синхронизация с сервером. */
     val cloud: app.tasbih.cloud.CloudSync by lazy {

@@ -14,7 +14,13 @@ import app.tasbih.diag.DiagnosticLog
 import app.tasbih.diag.LogSource
 import app.tasbih.memorize.remote.MemorizeMerge
 import app.tasbih.memorize.remote.toDto
+import android.net.ConnectivityManager
+import android.net.Network
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +79,9 @@ class CloudSync(
         val lastError = stringPreferencesKey("last_error")
         val ringHash = stringPreferencesKey("ring_settings_hash")
         val guestSecret = stringPreferencesKey("guest_secret")
+        /** Журнал на сервере: когда отправляли и время последней отправленной строки. */
+        val logSentAt = longPreferencesKey("log_sent_at")
+        val logSentTo = longPreferencesKey("log_sent_to")
     }
 
     private val store = context.applicationContext.cloudStore
@@ -89,19 +98,67 @@ class CloudSync(
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
 
-    /** Синхронизировать при запуске и через минуту после изменений; при ошибке — повтор раз в 5 минут. */
+    /** Будит цикл синхронизации; значение — причина (для журнала). */
+    private val wake = Channel<String>(Channel.CONFLATED)
+
+    /**
+     * Попросить синхронизацию (приложение открыто, появилась сеть). Выполнится, если есть что отправить,
+     * прошлая не удалась или с последней прошло больше [FRESH_MS].
+     */
+    fun requestSync(reason: String) {
+        wake.trySend(reason)
+    }
+
+    /**
+     * Один цикл на всё: синхронизация при запуске, через минуту после изменений, при открытии приложения
+     * и при появлении сети. После ошибки — повтор через 15 с, минуту, затем раз в 5 минут; появление сети
+     * или открытие приложения повторяют сразу (во сне Android таймеры стоят, а сеть закрыта).
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
-        scope.launch { if (current().loggedIn) syncNow("запуск") }
+        watchNetwork()
+        scope.launch {
+            var reason = "запуск"
+            var failures = 0
+            while (true) {
+                val p = store.data.first()
+                if (p[Keys.token] == null) {
+                    failures = 0
+                } else if (failures > 0 || reason == REASON_CHANGES || due(p[Keys.lastSyncAt], p[Keys.lastError])) {
+                    failures = if (syncNow(reason)) 0 else failures + 1
+                }
+                val wait = if (failures > 0) RETRY_MS[minOf(failures, RETRY_MS.size) - 1] else null
+                reason = if (wait == null) wake.receive() else withTimeoutOrNull(wait) { wake.receive() } ?: "повтор"
+            }
+        }
         scope.launch {
             combine(account.map { it.loggedIn }, dao.observePending(), dao.observeMemorizeDirty()) { on, a, b -> on && a + b > 0 }
                 .distinctUntilChanged()
                 .collectLatest { need ->
                     if (!need) return@collectLatest
                     delay(CHANGES_DELAY_MS)
-                    while (!syncNow("изменения") && current().loggedIn) delay(RETRY_DELAY_MS)
+                    requestSync(REASON_CHANGES)
                 }
         }
+    }
+
+    private suspend fun due(lastSyncAt: Long?, lastError: String?): Boolean {
+        if (lastError != null || lastSyncAt == null) return true
+        if (System.currentTimeMillis() - lastSyncAt > FRESH_MS) return true
+        return dao.observePending().first() + dao.observeMemorizeDirty().first() > 0
+    }
+
+    /** Сеть появилась или Android снова её разрешил (после сна) — догнать несделанное. */
+    private fun watchNetwork() {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        runCatching {
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = requestSync("сеть появилась")
+                override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+                    if (!blocked) requestSync("сеть разрешена")
+                }
+            })
+        }.onFailure { log.warn(LogSource.APP, "Не слежу за сетью: ${it.message}") }
     }
 
     private suspend fun current() = store.data.first().let { p ->
@@ -218,6 +275,7 @@ class CloudSync(
                 if (fresh == null) throw e
                 runSync(acc.copy(token = fresh), fresh, reason)
             }
+            scope.launch { uploadLogIfDue() }
             true
         } catch (e: CloudException) {
             val text = if (e.code == 401) str(R.string.err_login_again) else e.message ?: str(R.string.error)
@@ -225,7 +283,7 @@ class CloudSync(
                 it[Keys.lastError] = text
                 if (e.code == 401) { it.remove(Keys.token); it.remove(Keys.cursor); it.remove(Keys.guestSecret) }
             }
-            log.warn(LogSource.APP, "Синхронизация ($reason) не удалась: $text")
+            log.warn(LogSource.APP, "Синхронизация ($reason) не удалась: $text" + (e.detail?.let { " ($it)" } ?: ""))
             false
         } catch (e: org.json.JSONException) {
             store.edit { it[Keys.lastError] = str(R.string.server_bad_response) }
@@ -449,6 +507,49 @@ class CloudSync(
         return applied
     }
 
+    // ------------------------------------------------------------------ журнал
+
+    private val logMutex = Mutex()
+
+    /**
+     * Раз в сутки — новые строки журнала на сервер (после удачной синхронизации, значит, связь есть).
+     * Первый раз — не больше чем за [LOG_FIRST_MS]. Координаты вырезает [DiagnosticLog.fileLinesSince].
+     */
+    private suspend fun uploadLogIfDue() {
+        if (!logMutex.tryLock()) return
+        try {
+            val p = store.data.first()
+            val token = p[Keys.token] ?: return
+            val now = System.currentTimeMillis()
+            if (now - (p[Keys.logSentAt] ?: 0L) < LOG_EVERY_MS) return
+            val after = maxOf(p[Keys.logSentTo] ?: 0L, now - LOG_FIRST_MS)
+            val chunk = withContext(Dispatchers.IO) { log.fileLinesSince(after) }
+            if (chunk == null) {
+                store.edit { it[Keys.logSentAt] = now }
+                return
+            }
+            val gz = withContext(Dispatchers.IO) {
+                val out = java.io.ByteArrayOutputStream()
+                java.util.zip.GZIPOutputStream(out).use { it.write(chunk.text.toByteArray(Charsets.UTF_8)) }
+                out.toByteArray()
+            }
+            val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}"
+            val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+            try {
+                api(SERVER, token).uploadLog(gz, device, version, chunk.fromMs, chunk.toMs)
+            } catch (e: CloudException) {
+                log.warn(LogSource.APP, "Журнал не отправлен на сервер: ${e.message}" + (e.detail?.let { " ($it)" } ?: ""))
+                // Связь или сервер — попробуем со следующей синхронизацией; сервер отказал — завтра.
+                if (e.code in 400..499 && e.code != 401 && e.code != 429) store.edit { it[Keys.logSentAt] = now }
+                return
+            }
+            store.edit { it[Keys.logSentAt] = now; it[Keys.logSentTo] = chunk.toMs }
+            log.info(LogSource.APP, "Журнал отправлен на сервер: ${chunk.lines} строк, ${gz.size / 1024} КБ")
+        } finally {
+            logMutex.unlock()
+        }
+    }
+
     // ------------------------------------------------------------------ настройки кольца
 
     private suspend fun pushRingSettings(api: CloudApi) {
@@ -471,6 +572,12 @@ class CloudSync(
         const val SERVER = "https://tasbih.batipy.dev"
         private const val BATCH = 300
         private const val CHANGES_DELAY_MS = 60_000L
-        private const val RETRY_DELAY_MS = 5 * 60_000L
+        private const val REASON_CHANGES = "изменения"
+        /** Повторы после неудачи: 15 с, минута, затем раз в 5 минут. */
+        private val RETRY_MS = longArrayOf(15_000L, 60_000L, 5 * 60_000L)
+        /** Открыли приложение, появилась сеть: синхронизировать, если с прошлой прошло больше. */
+        private const val FRESH_MS = 2 * 60_000L
+        private const val LOG_EVERY_MS = 24 * 3600_000L
+        private const val LOG_FIRST_MS = 3 * 24 * 3600_000L
     }
 }

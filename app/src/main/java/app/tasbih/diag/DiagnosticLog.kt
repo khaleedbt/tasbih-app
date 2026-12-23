@@ -25,6 +25,9 @@ data class LogEntry(
 class DiagnosticLog(private val capacity: Int = 5_000) {
     companion object {
         const val TAG = "TasbihDiag"
+        private const val STAMP_LEN = 23
+        private val STAMP = Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}""")
+        private val COORD = Regex("""-?\d{1,3}\.\d{4,}""")
     }
 
     private val lock = Any()
@@ -53,6 +56,40 @@ class DiagnosticLog(private val capacity: Int = 5_000) {
                 f.appendText(fileFmt.format(Date(timeMs)) + "  " + line + "\n")
             }
         }
+    }
+
+    /** Строки файла журнала за период: для отправки на сервер. */
+    data class FileChunk(val text: String, val lines: Int, val fromMs: Long, val toMs: Long)
+
+    /**
+     * Строки файла журнала (diag.1.log, затем diag.log) новее [afterMs]; если их больше [maxChars],
+     * остаются последние. Координаты (числа с 4+ знаками после точки, как в P01/P09) вырезаны.
+     * Читает с диска — вызывать не в главном потоке. null — новых строк нет.
+     */
+    fun fileLinesSince(afterMs: Long, maxChars: Int = 16 * 1024 * 1024): FileChunk? {
+        val f = file ?: return null
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+        // Время в начале строки сортируется как текст: сравниваем строки, а не разбираем даты.
+        val after = fmt.format(Date(afterMs))
+        val lines = ArrayDeque<String>()
+        var chars = 0
+        var include = false
+        for (part in listOf(java.io.File(f.parentFile, "diag.1.log"), f)) {
+            if (!part.exists()) continue
+            part.forEachLine(Charsets.UTF_8) { line ->
+                val stamp = line.take(STAMP_LEN)
+                if (STAMP.matches(stamp)) include = stamp > after
+                if (!include) return@forEachLine
+                val clean = COORD.replace(line, "•")
+                lines.addLast(clean)
+                chars += clean.length + 1
+                while (chars > maxChars && lines.isNotEmpty()) chars -= lines.removeFirst().length + 1
+            }
+        }
+        val stamps = lines.asSequence().map { it.take(STAMP_LEN) }.filter { STAMP.matches(it) }
+        val from = stamps.firstOrNull()?.let { fmt.parse(it)?.time } ?: return null
+        val to = lines.reversed().asSequence().map { it.take(STAMP_LEN) }.first { STAMP.matches(it) }.let { fmt.parse(it)!!.time }
+        return FileChunk(lines.joinToString("\n", postfix = "\n"), lines.size, from, to)
     }
 
     fun add(kind: LogKind, source: LogSource, text: String, hex: String? = null) {
