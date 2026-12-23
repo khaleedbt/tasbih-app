@@ -30,6 +30,14 @@ class AckPolicyTest {
         assertEquals(Decision.Send, p.decide("5", 5_000, true))
     }
 
+    @Test fun blockLiftsAfterCooldown() {
+        p.decide("1", 0, true); p.decide("2", 100, true); p.decide("3", 200, true)
+        assertTrue(p.decide("4", 300, true) is Decision.Skip)
+        assertTrue(p.decide("5", 29_000, true) is Decision.Skip)
+        assertEquals(Decision.Send, p.decide("6", 30_300, true))
+        assertTrue(!p.tripped)
+    }
+
     @Test fun windowSlides() {
         p.decide("1", 0, true)
         p.decide("2", 100, true)

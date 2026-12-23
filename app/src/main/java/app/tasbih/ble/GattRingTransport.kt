@@ -51,7 +51,9 @@ class GattRingTransport(
     private val _state = MutableStateFlow(LinkState())
     override val state: StateFlow<LinkState> = _state.asStateFlow()
 
-    private val _frames = MutableSharedFlow<ByteArray>(extraBufferCapacity = 512)
+    // Проснувшись, Android отдаёт накопленные уведомления пачкой: 22 декабря пришло ~1400 за секунду,
+    // 726 потерялись при буфере 512. Кадры маленькие (до 244 байт), запас не стоит памяти.
+    private val _frames = MutableSharedFlow<ByteArray>(extraBufferCapacity = 8_192)
     override val frames = _frames.asSharedFlow()
 
     private val _services = MutableStateFlow<List<GattServiceInfo>>(emptyList())
