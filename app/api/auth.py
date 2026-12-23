@@ -3,7 +3,7 @@ import secrets
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
-from app.models import SYNCED_MODELS, RingSettings, Share, User
+from app.models import SYNCED_MODELS, DiagLog, RingSettings, Share, User
 from app.schemas import Credentials, GuestTokenOut, LoginIn, PasswordChange, PasswordConfirm, TokenOut, UserOut
 from app.security import CurrentUser, Db, create_token, hash_password, verify_password
 
@@ -92,7 +92,7 @@ async def logout_all(user: CurrentUser, db: Db) -> TokenOut:
 async def delete_account(body: PasswordConfirm, user: CurrentUser, db: Db) -> None:
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Неверный пароль")
-    for model in [*SYNCED_MODELS, RingSettings, Share]:
+    for model in [*SYNCED_MODELS, RingSettings, Share, DiagLog]:
         await db.execute(delete(model).where(model.user_id == user.id))
     await db.delete(user)
     await db.commit()

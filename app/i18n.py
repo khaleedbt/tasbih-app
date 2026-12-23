@@ -23,6 +23,8 @@ T: dict[str, dict[str, str]] = {
     "Неверное имя или пароль": {"en": "Wrong name or password", "ar": "الاسم أو كلمة المرور غير صحيحة"},
     "Неверный пароль": {"en": "Wrong password", "ar": "كلمة المرور غير صحيحة"},
     "Настройки ещё не сохранены": {"en": "Settings haven't been saved yet", "ar": "لم تُحفظ الإعدادات بعد"},
+    "Журнал слишком большой": {"en": "The log is too large", "ar": "السجل كبير جدًا"},
+    "Журнал должен быть сжат gzip": {"en": "The log must be gzip-compressed", "ar": "يجب ضغط السجل بصيغة gzip"},
     "Нет такой записи": {"en": "No such record", "ar": "لا يوجد سجل كهذا"},
     "Код не найден": {"en": "Code not found", "ar": "لم يُعثر على الرمز"},
     "Ссылка не найдена": {"en": "Link not found", "ar": "لم يُعثر على الرابط"},

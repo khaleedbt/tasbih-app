@@ -8,7 +8,7 @@
 import time
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Index, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 from app.database import Base
@@ -138,6 +138,27 @@ class Share(Base):
     imports: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     revoked_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class DiagLog(Base):
+    """Журнал диагностики с телефона (раз в сутки): строки файла diag.log за период, сжатые gzip.
+
+    Координаты телефон вырезает до отправки. Хранится 30 дней.
+    """
+
+    __tablename__ = "diag_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    received_at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
+    # Время первой и последней строки журнала.
+    from_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    to_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    device: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    app_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    lines: Mapped[int] = mapped_column(Integer, default=0)
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 SYNCED_MODELS: list[type[Synced]] = [Zikr, Dua, Sequence, MemorizeItem, Session, RingDay]

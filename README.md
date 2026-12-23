@@ -108,6 +108,17 @@ cp .env.example .env            # и вписать TASBIH_SECRET_KEY
 
 Занятие относится к дню своего начала в поясе `tz`.
 
+## Журнал диагностики
+
+Раз в сутки телефон присылает новые строки своего журнала (`diag.log`) — чтобы разбирать случаи без телефона в руках.
+Координаты телефон вырезает до отправки. Журналы хранятся сжатыми 30 дней, удаляются вместе с аккаунтом.
+
+| Запрос | Что делает |
+|---|---|
+| `POST /diag/logs?device=&appVersion=&fromMs=&toMs=` | Тело — текст журнала, сжатый gzip (`Content-Type: application/gzip`), до 5 МБ |
+| `GET /diag/logs` | Мои журналы: `id, receivedAt, fromMs, toMs, device, appVersion, lines, size` |
+| `GET /diag/logs/{id}` | Текст журнала (`text/plain`) |
+
 ## Сервер tasbih.batipy.dev
 
 С Mac, из папки проекта: `./deploy/deploy.sh`. Скрипт спросит пароль SSH и пароль sudo на сервере.

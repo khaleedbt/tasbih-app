@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app import i18n
-from app.api import auth, data
+from app.api import auth, data, diag
 
 app = FastAPI(
     title="Tasbih API",
@@ -12,6 +12,7 @@ app = FastAPI(
 i18n.install(app)
 app.include_router(auth.router)
 app.include_router(data.router)
+app.include_router(diag.router)
 
 
 @app.get("/health", tags=["Служебное"])
