@@ -2,6 +2,9 @@
 
 package app.tasbih.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import app.tasbih.R
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -41,6 +44,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +66,7 @@ import app.tasbih.prayer.PrayerMethods
 import app.tasbih.ble.LinkPhase
 import app.tasbih.protocol.RingMessage
 import app.tasbih.ring.DiagCommand
+import kotlin.math.roundToInt
 
 /** Сколько раз нажать на строку «Прошивка», чтобы открыть отладку. */
 private const val DEBUG_TAPS = 7
@@ -280,7 +285,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
             controller.setGoal(goal); editing = null
         }
         Edit.BRIGHTNESS -> BrightnessDialog(ring?.brightness, onDismiss = { editing = null }) { level ->
-            controller.setBrightness(level); editing = null
+            controller.setBrightness(level)
         }
         Edit.FLIP -> AlertDialog(
             onDismissRequest = { editing = null },
@@ -384,21 +389,92 @@ private fun ScreenOffDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) 
     )
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * Толстая дорожка с точками-ступенями и круглый бегунок (как яркость фонарика в шторке).
+ * Положение меняется касанием или перетаскиванием; [onRelease] — когда палец отпущен.
+ */
 @Composable
-private fun BrightnessDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
-    var value by remember { mutableIntStateOf(current?.coerceIn(0, 2) ?: 1) }
+private fun StepSlider(steps: Int, value: Int, onChange: (Int) -> Unit, onRelease: (Int) -> Unit) {
+    val trackH = 36.dp
+    val current by androidx.compose.runtime.rememberUpdatedState(value)
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(trackH),
+    ) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val wPx = with(density) { maxWidth.toPx() }
+        val hPx = with(density) { trackH.toPx() }
+        // Центры ступеней: от радиуса бегунка до края минус радиус.
+        fun centerOf(i: Int) = hPx / 2 + (wPx - hPx) * i / (steps - 1)
+        fun stepAt(x: Float) = (((x - hPx / 2) / (wPx - hPx)) * (steps - 1)).roundToInt().coerceIn(0, steps - 1)
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(steps) {
+                    detectTapGestures { o -> val v = stepAt(o.x); onChange(v); onRelease(v) }
+                }
+                .pointerInput(steps) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { onRelease(current) },
+                        onDragCancel = { onRelease(current) },
+                    ) { change, _ -> onChange(stepAt(change.position.x)) }
+                },
+        ) {
+            val r = size.height / 2
+            drawRoundRect(Palette.GreenSoft, cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
+            val cx = centerOf(current)
+            drawRoundRect(
+                Palette.Green.copy(alpha = 0.35f),
+                size = androidx.compose.ui.geometry.Size(cx + r, size.height),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+            )
+            for (i in 0 until steps) if (i != current) drawCircle(Palette.Green, radius = r * 0.22f, center = androidx.compose.ui.geometry.Offset(centerOf(i), r))
+            drawCircle(Palette.Surface, radius = r * 0.92f, center = androidx.compose.ui.geometry.Offset(cx, r))
+            drawCircle(Palette.Green, radius = r * 0.92f, center = androidx.compose.ui.geometry.Offset(cx, r), style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.22f))
+        }
+    }
+}
+
+/**
+ * Ползунок на три положения, как яркость фонарика: кольцо меняет яркость, как только ползунок отпущен,
+ * — результат виден на кольце сразу.
+ */
+@Composable
+private fun BrightnessDialog(current: Int?, onDismiss: () -> Unit, onApply: (Int) -> Unit) {
+    var value by remember { mutableFloatStateOf((current?.coerceIn(0, 2) ?: 1).toFloat()) }
+    var sent by remember { mutableIntStateOf(current ?: -1) }
     val names = stringArrayResource(R.array.ring_brightness_levels)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.brightness_title)) },
         text = {
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                names.forEachIndexed { i, name -> Pill(name, value == i) { value = i } }
+            Column {
+                StepSlider(
+                    steps = names.size,
+                    value = value.roundToInt(),
+                    onChange = { value = it.toFloat() },
+                    onRelease = { level -> if (level != sent) { sent = level; onApply(level) } },
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    names.forEachIndexed { i, name ->
+                        Text(
+                            name,
+                            modifier = Modifier.weight(1f),
+                            textAlign = when (i) {
+                                0 -> androidx.compose.ui.text.style.TextAlign.Start
+                                names.lastIndex -> androidx.compose.ui.text.style.TextAlign.End
+                                else -> androidx.compose.ui.text.style.TextAlign.Center
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (value.roundToInt() == i) Palette.Green else Palette.Muted,
+                        )
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(value) }) { Text(stringResource(R.string.save), color = Palette.Green) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done), color = Palette.Green) } },
         containerColor = Palette.Surface,
     )
 }
