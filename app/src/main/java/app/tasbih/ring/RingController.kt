@@ -487,6 +487,7 @@ class RingController(
                 syncTime("ответ на R01")
             }
             is RingMessage.PrayerReminderAck -> log.add(LogKind.PARSED, src, "Q23: кольцо приняло напоминания о намазах")
+            is RingMessage.BrightnessAck -> log.add(LogKind.PARSED, src, "Q15: кольцо приняло яркость")
             is RingMessage.PrayerAck -> log.add(LogKind.PARSED, src, "Q09: кольцо приняло настройки намазов")
             is RingMessage.TimeSyncAck -> {
                 log.add(LogKind.PARSED, src, "Q01: кольцо приняло время")

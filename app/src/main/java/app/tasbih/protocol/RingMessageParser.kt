@@ -53,6 +53,7 @@ object RingMessageParser {
                 "Q01" -> RingMessage.TimeSyncAck(raw)
                 "Q09" -> RingMessage.PrayerAck(raw)
                 "Q23" -> RingMessage.PrayerReminderAck(raw)
+                "Q15" -> RingMessage.BrightnessAck(raw)
                 "R01" -> RingMessage.TimeSyncRequest(raw)
                 else -> RingMessage.Unknown(raw)
             }

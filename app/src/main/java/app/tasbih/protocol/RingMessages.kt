@@ -139,6 +139,12 @@ sealed interface RingMessage {
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
+    /** Q15: кольцо приняло яркость (ответ на P15). */
+    data class BrightnessAck(
+        override val raw: RawMessage,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
     /** Q09: кольцо приняло настройки намазов (ответ на P09). */
     data class PrayerAck(
         override val raw: RawMessage,

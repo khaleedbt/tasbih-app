@@ -255,6 +255,7 @@ class RingMessageParserTest {
     @Test fun timeSyncMessages() {
         assertTrue(parse("R01,20261219120000000") is RingMessage.TimeSyncRequest)
         assertTrue(parse("Q01,20261219120000000") is RingMessage.TimeSyncAck)
+        assertTrue(parse("Q15") is RingMessage.BrightnessAck)
         assertTrue(parse("Q09") is RingMessage.PrayerAck)
     }
 
