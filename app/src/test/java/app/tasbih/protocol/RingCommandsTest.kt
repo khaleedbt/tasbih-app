@@ -55,6 +55,8 @@ class RingCommandsTest {
         assertEquals("P70,T,10000", RingCommands.zikrGoal("T", 10000))
         assertEquals("P03,T", RingCommands.flipScreen("T"))
         assertEquals("P22,T,15", RingCommands.screenOffTime("T", 15))
+        assertEquals("P15,T,2", RingCommands.brightness("T", 2))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { RingCommands.brightness("T", 3) }
         assertEquals("P25,T", RingCommands.screenConfig("T"))
     }
 

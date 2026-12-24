@@ -325,6 +325,8 @@ class RingController(
 
     fun flipScreen() = applySetting("переворот экрана") { RingCommands.flipScreen(it) }
 
+    fun setBrightness(level: Int) = applySetting("яркость $level") { RingCommands.brightness(it, level) }
+
     fun setScreenOffTime(value: Int) = applySetting("время погасания экрана $value") { RingCommands.screenOffTime(it, value) }
 
     /** Отправить настройку и перечитать настройки кольца, чтобы показать то, что оно приняло. */

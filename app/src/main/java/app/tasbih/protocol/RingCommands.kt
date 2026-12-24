@@ -100,6 +100,12 @@ object RingCommands {
         return "P22,$timestamp,$value"
     }
 
+    /** Яркость экрана кольца: 0 — низкая, 1 — средняя, 2 — высокая (как в iQIBLA Life). Текущая — Q13 [3]. */
+    fun brightness(timestamp: String, level: Int): String {
+        require(level in 0..2) { "уровень 0–2" }
+        return "P15,$timestamp,$level"
+    }
+
     /** Настройки экрана и намаза → ответ Q25 (только чтение). */
     fun screenConfig(timestamp: String) = "P25,$timestamp"
 

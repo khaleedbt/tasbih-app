@@ -377,6 +377,12 @@
     <string name="from">С</string>
     <string name="to">До</string>
     <string name="screen_off_title">Экран кольца гаснет через</string>
+    <string name="brightness_title">Яркость экрана кольца</string>
+    <string-array name="ring_brightness_levels">
+        <item>Низкая</item>
+        <item>Средняя</item>
+        <item>Высокая</item>
+    </string-array>
     <string name="ring_goal_title">Цель на кольце</string>
     <string name="range_goal">От 1 до 99999</string>
     <string name="scan_searching">Ищем… Нажмите на кольцо, чтобы оно проснулось.</string>

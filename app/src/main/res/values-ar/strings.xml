@@ -291,6 +291,12 @@
     <string name="from">من</string>
     <string name="to">إلى</string>
     <string name="screen_off_title">تنطفئ شاشة الخاتم بعد</string>
+    <string name="brightness_title">سطوع شاشة الخاتم</string>
+    <string-array name="ring_brightness_levels">
+        <item>منخفض</item>
+        <item>متوسط</item>
+        <item>مرتفع</item>
+    </string-array>
     <string name="ring_goal_title">الهدف على الخاتم</string>
     <string name="range_goal">من 1 إلى 99999</string>
     <string name="scan_searching">جارٍ البحث… انقر على الخاتم ليستيقظ.</string>

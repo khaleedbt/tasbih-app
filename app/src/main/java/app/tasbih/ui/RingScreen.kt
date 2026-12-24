@@ -174,7 +174,12 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                 latest.screen?.screenOffTime?.let { SettingRow(stringResource(R.string.ring_screen), stringResource(R.string.seconds_short, it), onClick = { editing = Edit.SCREEN_OFF }.takeIf { ready }) }
                 SettingRow(stringResource(R.string.ring_tasks), ring.supportsTasks?.let { stringResource(if (it) R.string.ring_tasks_yes else R.string.no) })
                 SettingRow(stringResource(R.string.ring_language), ring.language?.let { stringArrayResource(R.array.ring_languages).getOrNull(it) ?: stringResource(R.string.number_sign, it) })
-                SettingRow(stringResource(R.string.ring_brightness), ring.brightness?.let { stringResource(R.string.ring_level, it) })
+                SettingRow(
+                    stringResource(R.string.ring_brightness),
+                    ring.brightness?.let { b -> stringArrayResource(R.array.ring_brightness_levels).getOrNull(b) ?: stringResource(R.string.ring_level, b) },
+                    // В энергосбережении кольцо держит самую низкую яркость и менять её не даёт.
+                    onClick = { editing = Edit.BRIGHTNESS }.takeIf { ready && ring.powerSave != true },
+                )
                 ring.powerSave?.let { SettingRow(stringResource(R.string.ring_power_save), stringResource(if (it) R.string.on else R.string.off)) }
             }
             Text(
@@ -274,6 +279,9 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
         Edit.GOAL -> GoalDialog(ring?.goal?.toInt(), onDismiss = { editing = null }) { goal ->
             controller.setGoal(goal); editing = null
         }
+        Edit.BRIGHTNESS -> BrightnessDialog(ring?.brightness, onDismiss = { editing = null }) { level ->
+            controller.setBrightness(level); editing = null
+        }
         Edit.FLIP -> AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(stringResource(R.string.flip_q)) },
@@ -298,7 +306,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
     }
 }
 
-private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, LOCATION, PRAYER_METHOD, ASR }
+private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, BRIGHTNESS, LOCATION, PRAYER_METHOD, ASR }
 
 /** «сегодня в 14:02» / «18.12 в 09:30». */
 @Composable
@@ -368,6 +376,25 @@ private fun ScreenOffDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) 
                 (listOf(5, 10, 15, 20, 30) + listOfNotNull(current)).distinct().sorted().forEach { s ->
                     Pill(stringResource(R.string.seconds_short, s), value == s) { value = s }
                 }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(value) }) { Text(stringResource(R.string.save), color = Palette.Green) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        containerColor = Palette.Surface,
+    )
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BrightnessDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var value by remember { mutableIntStateOf(current?.coerceIn(0, 2) ?: 1) }
+    val names = stringArrayResource(R.array.ring_brightness_levels)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.brightness_title)) },
+        text = {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                names.forEachIndexed { i, name -> Pill(name, value == i) { value = i } }
             }
         },
         confirmButton = { TextButton(onClick = { onSave(value) }) { Text(stringResource(R.string.save), color = Palette.Green) } },
