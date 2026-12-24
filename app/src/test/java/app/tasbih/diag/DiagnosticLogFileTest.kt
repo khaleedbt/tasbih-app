@@ -53,4 +53,15 @@ class DiagnosticLogFileTest {
         assertTrue(c.text.length <= 500)
         assertTrue(c.text.endsWith("строка 99\n"))
     }
+
+    @Test
+    fun rotationMovesFileAndCallsBack() {
+        val dir = tmp.newFolder()
+        val l = DiagnosticLog(rotateBytes = 200).apply { persistTo(dir) }
+        val rotated = java.util.concurrent.CountDownLatch(1)
+        l.onRotate = { rotated.countDown() }
+        repeat(10) { l.info(LogSource.APP, "строка $it — достаточно длинная, чтобы файл быстро вырос") }
+        assertTrue(rotated.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(java.io.File(dir, "diag.1.log").exists())
+    }
 }

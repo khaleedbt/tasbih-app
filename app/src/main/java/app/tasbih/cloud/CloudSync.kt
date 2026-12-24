@@ -117,6 +117,14 @@ class CloudSync(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
         watchNetwork()
+        // Файл журнала сменился: отправить сейчас, не дожидаясь суток. Не вышло (нет сети) —
+        // журнал остаётся «к отправке» и уйдёт со следующей удачной синхронизацией.
+        log.onRotate = {
+            scope.launch {
+                store.edit { it[Keys.logSentAt] = 0L }
+                uploadLogIfDue()
+            }
+        }
         scope.launch {
             var reason = "запуск"
             var failures = 0

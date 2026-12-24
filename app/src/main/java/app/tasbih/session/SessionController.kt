@@ -132,6 +132,25 @@ class SessionController(
         }
     }
 
+    /**
+     * После засчитанного нажатия: если оно пришло вне только что поставленного задания, цель на кольце
+     * больше остатка пункта — ставим задание заново на остаток. Под [mutex].
+     */
+    private suspend fun fixRingTaskDrift(taskCount: Long) {
+        val s = _current.value?.takeIf { it.status == SessionStatus.ACTIVE } ?: return
+        val item = s.current ?: return
+        val (key, goal) = ringTask ?: return
+        if (key != "${s.id}|${s.currentIndex}") return
+        val left = item.target - item.counted
+        val fixed = RingTaskDrift.correctedGoal(goal, taskCount, left) ?: return
+        log.info(LogSource.APP, "Нажатие вне задания: на кольце цель $goal, в пункте осталось $left — ставлю цель $fixed")
+        reconciler.expectRebase()
+        if (ring.setZikrTask(fixed, previousGoal = goal)) {
+            ringTask = key to fixed
+            save(s.copy(ringTaskIndex = s.currentIndex, ringTaskGoal = fixed))
+        }
+    }
+
     // ------------------------------------------------------------------ кольцо
 
     private suspend fun onRing(e: RingCountEvent) {
@@ -170,8 +189,10 @@ class SessionController(
                     log.info(LogSource.APP, "Счёт: точка отсчёта кольца ${e.value} (было ${s.ringLastCount ?: "—"}), занятие не меняется")
                     save(s.copy(ringLastCount = e.value))
                 }
-                is RingCountReconciler.Change.Delta ->
+                is RingCountReconciler.Change.Delta -> {
                     apply(s, change.count, ringValue = e.value, source = "кольцо: общий ${e.base}, задание ${e.value - e.base}" + if (e.fromSnapshot) ", Q12" else "")
+                    fixRingTaskDrift(taskCount = e.value - e.base)
+                }
                 is RingCountReconciler.Change.Reset -> {
                     val title = s.current?.label ?: s.title
                     log.info(LogSource.APP, "Кольцо сброшено (${change.from} → ${e.value}): сбрасываю текущий зикр «$title»")

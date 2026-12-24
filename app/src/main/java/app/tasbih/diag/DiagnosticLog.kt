@@ -21,8 +21,11 @@ data class LogEntry(
     val hex: String? = null,
 )
 
-/** Журнал в памяти (кольцевой буфер). Потокобезопасен. */
-class DiagnosticLog(private val capacity: Int = 5_000) {
+/**
+ * Журнал в памяти (кольцевой буфер). Потокобезопасен.
+ * [rotateBytes] — размер diag.log, после которого он уходит в diag.1.log.
+ */
+class DiagnosticLog(private val capacity: Int = 5_000, private val rotateBytes: Long = 4L * 1024 * 1024) {
     companion object {
         const val TAG = "TasbihDiag"
         private const val STAMP_LEN = 23
@@ -48,11 +51,20 @@ class DiagnosticLog(private val capacity: Int = 5_000) {
         file = java.io.File(dir, "diag.log")
     }
 
+    /**
+     * Файл ушёл в diag.1.log: прежний diag.1.log при этом удалён. Чтобы строки не пропадали до отправки
+     * на сервер раз в сутки (23 декабря за день набралось больше 8 МБ), журнал отправляется при каждой смене файла.
+     * Вызывается в потоке записи.
+     */
+    @Volatile var onRotate: (() -> Unit)? = null
+
     private fun writeToFile(timeMs: Long, line: String) {
         val f = file ?: return
         writer.execute {
             runCatching {
-                if (f.length() > 4L * 1024 * 1024) f.renameTo(java.io.File(f.parentFile, "diag.1.log"))
+                if (f.length() > rotateBytes && f.renameTo(java.io.File(f.parentFile, "diag.1.log"))) {
+                    onRotate?.let { runCatching(it) }
+                }
                 f.appendText(fileFmt.format(Date(timeMs)) + "  " + line + "\n")
             }
         }
