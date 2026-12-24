@@ -106,6 +106,15 @@ object RingCommands {
         return "P15,$timestamp,$level"
     }
 
+    /**
+     * Язык интерфейса кольца: индекс в списке iQIBLA Life (0 арабский, 1 английский, … 11 русский, 12 малайский).
+     * Текущий — Q13 [4]. → Q16.
+     */
+    fun language(timestamp: String, index: Int): String {
+        require(index in 0..12) { "язык 0–12" }
+        return "P16,$timestamp,$index"
+    }
+
     /** Настройки экрана и намаза → ответ Q25 (только чтение). */
     fun screenConfig(timestamp: String) = "P25,$timestamp"
 

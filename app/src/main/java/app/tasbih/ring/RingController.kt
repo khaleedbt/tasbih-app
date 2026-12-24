@@ -325,6 +325,8 @@ class RingController(
 
     fun flipScreen() = applySetting("переворот экрана") { RingCommands.flipScreen(it) }
 
+    fun setLanguage(index: Int) = applySetting("язык кольца $index") { RingCommands.language(it, index) }
+
     fun setBrightness(level: Int) = applySetting("яркость $level") { RingCommands.brightness(it, level) }
 
     fun setScreenOffTime(value: Int) = applySetting("время погасания экрана $value") { RingCommands.screenOffTime(it, value) }
@@ -488,6 +490,7 @@ class RingController(
             }
             is RingMessage.PrayerReminderAck -> log.add(LogKind.PARSED, src, "Q23: кольцо приняло напоминания о намазах")
             is RingMessage.BrightnessAck -> log.add(LogKind.PARSED, src, "Q15: кольцо приняло яркость")
+            is RingMessage.LanguageAck -> log.add(LogKind.PARSED, src, "Q16: кольцо приняло язык")
             is RingMessage.PrayerAck -> log.add(LogKind.PARSED, src, "Q09: кольцо приняло настройки намазов")
             is RingMessage.TimeSyncAck -> {
                 log.add(LogKind.PARSED, src, "Q01: кольцо приняло время")

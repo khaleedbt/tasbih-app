@@ -256,6 +256,7 @@ class RingMessageParserTest {
         assertTrue(parse("R01,20261219120000000") is RingMessage.TimeSyncRequest)
         assertTrue(parse("Q01,20261219120000000") is RingMessage.TimeSyncAck)
         assertTrue(parse("Q15") is RingMessage.BrightnessAck)
+        assertTrue(parse("Q16") is RingMessage.LanguageAck)
         assertTrue(parse("Q09") is RingMessage.PrayerAck)
     }
 

@@ -390,6 +390,22 @@
     <string name="scan_signal">сигнал %1$d dBm</string>
     <string name="scan_again">Искать снова</string>
     <!-- Языки кольца по индексу (из iQIBLA Life). -->
+    <!-- Языки кольца на них самих, как в iQIBLA Life (device_ring_language_array); порядок = индекс P16. -->
+    <string-array name="ring_language_native" translatable="false">
+        <item>العربية</item>
+        <item>English</item>
+        <item>Français</item>
+        <item>اردو</item>
+        <item>Türkçe</item>
+        <item>简体中文</item>
+        <item>Bahasa Indonesia</item>
+        <item>हिन्दी</item>
+        <item>فارسی</item>
+        <item>Deutsch</item>
+        <item>ภาษาไทย</item>
+        <item>Русский</item>
+        <item>Melayu</item>
+    </string-array>
     <string-array name="ring_languages">
         <item>арабский</item>
         <item>английский</item>

@@ -56,6 +56,8 @@ class RingCommandsTest {
         assertEquals("P03,T", RingCommands.flipScreen("T"))
         assertEquals("P22,T,15", RingCommands.screenOffTime("T", 15))
         assertEquals("P15,T,2", RingCommands.brightness("T", 2))
+        assertEquals("P16,T,1", RingCommands.language("T", 1))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { RingCommands.language("T", 13) }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { RingCommands.brightness("T", 3) }
         assertEquals("P25,T", RingCommands.screenConfig("T"))
     }

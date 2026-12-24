@@ -2,6 +2,7 @@
 
 package app.tasbih.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -178,7 +179,11 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                 SettingRow(stringResource(R.string.ring_rotation), ring.screenFlipped?.let { stringResource(if (it) R.string.ring_flipped else R.string.ring_normal) }, onClick = { editing = Edit.FLIP }.takeIf { ready })
                 latest.screen?.screenOffTime?.let { SettingRow(stringResource(R.string.ring_screen), stringResource(R.string.seconds_short, it), onClick = { editing = Edit.SCREEN_OFF }.takeIf { ready }) }
                 SettingRow(stringResource(R.string.ring_tasks), ring.supportsTasks?.let { stringResource(if (it) R.string.ring_tasks_yes else R.string.no) })
-                SettingRow(stringResource(R.string.ring_language), ring.language?.let { stringArrayResource(R.array.ring_languages).getOrNull(it) ?: stringResource(R.string.number_sign, it) })
+                SettingRow(
+                    stringResource(R.string.ring_language),
+                    ring.language?.let { stringArrayResource(R.array.ring_languages).getOrNull(it) ?: stringResource(R.string.number_sign, it) },
+                    onClick = { editing = Edit.LANGUAGE }.takeIf { ready },
+                )
                 SettingRow(
                     stringResource(R.string.ring_brightness),
                     ring.brightness?.let { b -> stringArrayResource(R.array.ring_brightness_levels).getOrNull(b) ?: stringResource(R.string.ring_level, b) },
@@ -284,6 +289,9 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
         Edit.GOAL -> GoalDialog(ring?.goal?.toInt(), onDismiss = { editing = null }) { goal ->
             controller.setGoal(goal); editing = null
         }
+        Edit.LANGUAGE -> RingLanguageDialog(ring?.language, onDismiss = { editing = null }) { index ->
+            controller.setLanguage(index); editing = null
+        }
         Edit.BRIGHTNESS -> BrightnessDialog(ring?.brightness, onDismiss = { editing = null }) { level ->
             controller.setBrightness(level)
         }
@@ -311,7 +319,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
     }
 }
 
-private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, BRIGHTNESS, LOCATION, PRAYER_METHOD, ASR }
+private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, BRIGHTNESS, LANGUAGE, LOCATION, PRAYER_METHOD, ASR }
 
 /** «сегодня в 14:02» / «18.12 в 09:30». */
 @Composable
@@ -384,6 +392,46 @@ private fun ScreenOffDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) 
             }
         },
         confirmButton = { TextButton(onClick = { onSave(value) }) { Text(stringResource(R.string.save), color = Palette.Green) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        containerColor = Palette.Surface,
+    )
+}
+
+/**
+ * Языки кольца — каждый на нём самом (как в iQIBLA Life), чтобы свой нашёл и тот, кто не читает язык приложения.
+ * Китайский (5), хинди (7) и тайский (10) iQIBLA Life показывает только кольцам с признаком 118/215
+ * (шрифты), а наш его не сообщает — не показываем, кроме уже выбранного на кольце.
+ */
+@Composable
+private fun RingLanguageDialog(current: Int?, onDismiss: () -> Unit, onSelect: (Int) -> Unit) {
+    val native = stringArrayResource(R.array.ring_language_native)
+    val local = stringArrayResource(R.array.ring_languages)
+    val shown = native.indices.filter { it !in setOf(5, 7, 10) || it == current }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ring_language)) },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                shown.forEach { i ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onSelect(i) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.RadioButton(
+                            selected = i == current, onClick = { onSelect(i) },
+                            colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = Palette.Green),
+                        )
+                        Column {
+                            Text(native[i], style = MaterialTheme.typography.bodyLarge, color = Palette.Ink)
+                            local.getOrNull(i)?.takeIf { !it.equals(native[i], ignoreCase = true) }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         containerColor = Palette.Surface,
     )
