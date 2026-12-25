@@ -210,13 +210,13 @@
     <string name="sess_reset_hint">سيُصفَّر عدّ البند الحالي. لن يتغير عدّاد الخاتم.</string>
     <string name="reset">تصفير</string>
     <string name="sess_restart_zikr">بدء الذكر من جديد</string>
-    <string name="sess_progress">الذكر %1$d من %2$d · المجموع %3$d / %4$d</string>
     <string name="sess_left_of">متبقٍّ من %1$d</string>
     <string name="sess_of">من %1$d</string>
     <string name="sess_hint_paused">متوقف — لا تُحتسب نقرات الخاتم</string>
     <string name="sess_hint_connecting">جارٍ الاتصال بالخاتم… يمكنك النقر على الشاشة الآن</string>
     <string name="sess_hint_tap">انقر في أي مكان على الشاشة</string>
-    <string name="sess_next">التالي: %1$s ×%2$d</string>
+    <string name="sess_step">الذكر %1$d من %2$d</string>
+    <string name="sess_next_label">التالي</string>
     <string name="continue_">متابعة</string>
     <string name="pause">إيقاف مؤقت</string>
     <string name="sess_done_summary">%1$s · %2$s</string>
@@ -260,6 +260,9 @@
     <string name="ring_tasks_yes">مدعومة</string>
     <string name="no">لا</string>
     <string name="ring_language">لغة الخاتم</string>
+    <string name="ring_lang_prompt">لغة الخاتم الآن: %1$s. هل تريد تغييرها إلى %2$s مثل التطبيق؟</string>
+    <string name="ring_lang_switch">تغيير</string>
+    <string name="ring_lang_keep">إبقاء</string>
     <string name="number_sign">رقم %1$d</string>
     <string name="ring_brightness">السطوع</string>
     <string name="ring_level">المستوى %1$d</string>

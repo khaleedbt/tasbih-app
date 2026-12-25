@@ -292,13 +292,14 @@
     <string name="sess_reset_hint">Счёт текущего пункта обнулится. Счётчик на кольце не изменится.</string>
     <string name="reset">Сбросить</string>
     <string name="sess_restart_zikr">Начать зикр заново</string>
-    <string name="sess_progress">Зикр %1$d из %2$d · всего %3$d / %4$d</string>
     <string name="sess_left_of">осталось из %1$d</string>
     <string name="sess_of">из %1$d</string>
     <string name="sess_hint_paused">Пауза — нажатия кольца не считаются</string>
     <string name="sess_hint_connecting">Подключение к кольцу… Пока можно нажимать на экран</string>
     <string name="sess_hint_tap">Нажимайте в любом месте экрана</string>
-    <string name="sess_next">Далее: %1$s ×%2$d</string>
+    <string name="sess_step">Зикр %1$d из %2$d</string>
+    <string name="sess_total" translatable="false">%1$d / %2$d</string>
+    <string name="sess_next_label">Далее</string>
     <string name="continue_">Продолжить</string>
     <string name="pause">Пауза</string>
     <string name="sess_done_summary">%1$s · %2$s</string>
@@ -346,6 +347,9 @@
     <string name="ring_tasks_yes">поддерживаются</string>
     <string name="no">нет</string>
     <string name="ring_language">Язык кольца</string>
+    <string name="ring_lang_prompt">Сейчас на кольце: %1$s. Переключить на %2$s, как в приложении?</string>
+    <string name="ring_lang_switch">Переключить</string>
+    <string name="ring_lang_keep">Оставить</string>
     <string name="number_sign">№%1$d</string>
     <string name="ring_brightness">Яркость</string>
     <string name="ring_level">уровень %1$d</string>

@@ -217,7 +217,8 @@ fun SheetHeader(title: String, onClose: () -> Unit) {
 }
 
 @Composable
-fun ScreenHeader(title: String, onBack: (() -> Unit)?, action: (@Composable () -> Unit)? = null) {
+/** [longTitle] — название может быть длинным: мельче и до двух строк, а не обрезка на первой. */
+fun ScreenHeader(title: String, onBack: (() -> Unit)?, longTitle: Boolean = false, action: (@Composable () -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -227,9 +228,9 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)?, action: (@Composable () -
         }
         Text(
             title,
-            style = MaterialTheme.typography.headlineLarge,
+            style = if (longTitle) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge,
             modifier = Modifier.weight(1f),
-            maxLines = 1,
+            maxLines = if (longTitle) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )
         action?.invoke()

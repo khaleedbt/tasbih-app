@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -200,16 +201,10 @@ private fun Counter(
     val tapEnabled = !paused && !ringCounting
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(s.displayTitle(), onBack) {
+        ScreenHeader(s.displayTitle(), onBack, longTitle = true) {
             IconButton(onClick = onReset) { Icon(Icons.Rounded.Refresh, stringResource(R.string.sess_restart_zikr), tint = Palette.Muted) }
         }
-        if (s.items.size > 1) {
-            Text(
-                stringResource(R.string.sess_progress, s.currentIndex + 1, s.items.size, s.totalCounted, s.totalTarget),
-                style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-        }
+        if (s.items.size > 1) SequenceProgress(s)
 
         // Вся середина экрана — кнопка счёта (если кольцо не считает).
         Column(
@@ -283,9 +278,7 @@ private fun Counter(
                     textAlign = TextAlign.Center,
                 )
             }
-            s.next?.let {
-                Text(stringResource(R.string.sess_next, it.displayLabel(), it.target), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
-            }
+            s.next?.let { NextCard(it.displayLabel(), it.target) }
         }
 
         if (notice != null) {
@@ -312,6 +305,65 @@ private fun Counter(
             }
             SecondaryButton(stringResource(R.string.finish), Modifier.weight(1f), color = Palette.Danger, onClick = onStop)
         }
+    }
+}
+
+/** Полоска из отрезков — по одному на зикр, заполнение = набрано; под ней «Зикр 2 из 11» и «всего 150 / 1100». */
+@Composable
+private fun SequenceProgress(s: Session) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            s.items.forEach { item ->
+                val f = (item.counted.toFloat() / item.target).coerceIn(0f, 1f)
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(Palette.GreenSoft)) {
+                    Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(Palette.Green))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text(
+                stringResource(R.string.sess_step, s.currentIndex + 1, s.items.size),
+                style = MaterialTheme.typography.bodyMedium, color = Palette.Ink, modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(R.string.sess_total, s.totalCounted, s.totalTarget),
+                style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
+            )
+        }
+    }
+}
+
+/** Следующий зикр: подпись, текст (направление по содержимому — арабский справа налево) и отдельная плашка «×150». */
+@Composable
+private fun NextCard(label: String, target: Int) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .border(1.dp, Palette.Line, RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.sess_next_label), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+        Spacer(Modifier.width(12.dp))
+        // Текст прижат к плашке: Box выравнивает по направлению экрана, сам текст — по своему содержимому.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                color = Palette.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "×$target",
+            style = MaterialTheme.typography.titleMedium,
+            color = Palette.Green,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Palette.GreenSoft).padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 

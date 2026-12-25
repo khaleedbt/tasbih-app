@@ -2,6 +2,7 @@
 
 package app.tasbih.ui
 
+import app.tasbih.ring.RingLanguage
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -89,6 +90,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
     val controller = app.controller
     val link by controller.link.collectAsStateWithLifecycle()
     val settings by controller.settings.collectAsStateWithLifecycle()
+    val appLanguage = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
     val latest by controller.latest.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val res = LocalResources.current
@@ -291,6 +293,8 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
         }
         Edit.LANGUAGE -> RingLanguageDialog(ring?.language, onDismiss = { editing = null }) { index ->
             controller.setLanguage(index); editing = null
+            // Выбрал сам — не предлагать потом язык приложения для этого кольца.
+            RingLanguage.indexFor(appLanguage)?.let { controller.markRingLanguageAsked(RingLanguage.askedKey(settings.lastAddress, it)) }
         }
         Edit.BRIGHTNESS -> BrightnessDialog(ring?.brightness, onDismiss = { editing = null }) { level ->
             controller.setBrightness(level)

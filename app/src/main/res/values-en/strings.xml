@@ -210,13 +210,13 @@
     <string name="sess_reset_hint">The count of the current item will be reset. The ring counter won\'t change.</string>
     <string name="reset">Reset</string>
     <string name="sess_restart_zikr">Restart the dhikr</string>
-    <string name="sess_progress">Dhikr %1$d of %2$d · total %3$d / %4$d</string>
     <string name="sess_left_of">left of %1$d</string>
     <string name="sess_of">of %1$d</string>
     <string name="sess_hint_paused">Paused — ring taps are not counted</string>
     <string name="sess_hint_connecting">Connecting to the ring… You can tap the screen meanwhile</string>
     <string name="sess_hint_tap">Tap anywhere on the screen</string>
-    <string name="sess_next">Next: %1$s ×%2$d</string>
+    <string name="sess_step">Dhikr %1$d of %2$d</string>
+    <string name="sess_next_label">Next</string>
     <string name="continue_">Continue</string>
     <string name="pause">Pause</string>
     <string name="sess_done_summary">%1$s · %2$s</string>
@@ -260,6 +260,9 @@
     <string name="ring_tasks_yes">supported</string>
     <string name="no">no</string>
     <string name="ring_language">Ring language</string>
+    <string name="ring_lang_prompt">The ring is set to %1$s. Switch it to %2$s to match the app?</string>
+    <string name="ring_lang_switch">Switch</string>
+    <string name="ring_lang_keep">Keep</string>
     <string name="number_sign">No. %1$d</string>
     <string name="ring_brightness">Brightness</string>
     <string name="ring_level">level %1$d</string>

@@ -243,6 +243,11 @@ class RingController(
         scope.launch { settingsRepo.setKeepScreenOn(value) }
     }
 
+    /** Запомнить, что про язык кольца [key] («адрес|индекс») уже спросили. */
+    fun markRingLanguageAsked(key: String) {
+        scope.launch { settingsRepo.setRingLanguageAsked(key) }
+    }
+
     fun setAutoReconnect(enabled: Boolean) {
         scope.launch { settingsRepo.setAutoReconnect(enabled) }
     }

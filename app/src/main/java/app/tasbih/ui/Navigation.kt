@@ -1,5 +1,10 @@
 package app.tasbih.ui
 
+import app.tasbih.ring.RingLanguage
+import app.tasbih.ble.LinkPhase
+import app.tasbih.R
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -105,6 +110,8 @@ fun TasbihRoot(app: TasbihApp) {
         onDispose { view.keepScreenOn = false }
     }
 
+    RingLanguagePrompt(app)
+
     Box(Modifier.fillMaxSize().background(Palette.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
         AnimatedContent(
             targetState = nav.current,
@@ -128,4 +135,39 @@ fun TasbihRoot(app: TasbihApp) {
             }
         }
     }
+}
+
+/**
+ * Кольцо подключено и настройки прочитаны, а язык на нём не тот, что в приложении, — предложить
+ * переключить. Ответ («Переключить» или «Оставить») запоминается для этого кольца и этого языка.
+ */
+@Composable
+private fun RingLanguagePrompt(app: TasbihApp) {
+    val controller = app.controller
+    val link by controller.link.collectAsStateWithLifecycle()
+    val latest by controller.latest.collectAsStateWithLifecycle()
+    val settings by controller.settings.collectAsStateWithLifecycle()
+    val appLanguage = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+    val ready = link.phase == LinkPhase.READY
+    val want = if (ready) RingLanguage.suggestion(appLanguage, latest.capabilities?.language, settings.lastAddress, settings.ringLanguageAsked) else null
+    if (want == null) return
+    val names = androidx.compose.ui.res.stringArrayResource(R.array.ring_languages)
+    val current = latest.capabilities?.language?.let { names.getOrNull(it) } ?: return
+    val key = RingLanguage.askedKey(settings.lastAddress, want)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { controller.markRingLanguageAsked(key) },
+        title = { Text(androidx.compose.ui.res.stringResource(R.string.ring_language)) },
+        text = { Text(androidx.compose.ui.res.stringResource(R.string.ring_lang_prompt, current, names.getOrElse(want) { "" })) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { controller.setLanguage(want); controller.markRingLanguageAsked(key) }) {
+                Text(androidx.compose.ui.res.stringResource(R.string.ring_lang_switch), color = Palette.Green)
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { controller.markRingLanguageAsked(key) }) {
+                Text(androidx.compose.ui.res.stringResource(R.string.ring_lang_keep))
+            }
+        },
+        containerColor = Palette.Surface,
+    )
 }

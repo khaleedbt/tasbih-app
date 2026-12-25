@@ -33,6 +33,8 @@ data class DiagSettings(
     /** Метод расчёта намазов (номер на кольце, см. PrayerMethods); null — не выбирался в приложении. */
     val prayerMethod: Int? = null,
     val hanafiAsr: Boolean = false,
+    /** «адрес кольца|индекс языка», про который уже спросили, переключить ли язык кольца на язык приложения. */
+    val ringLanguageAsked: String? = null,
 ) {
     val hasRingLocation: Boolean get() = ringLat != null && ringLon != null
 }
@@ -56,6 +58,7 @@ class SettingsRepository(private val context: Context) {
         val lastTimeSync = longPreferencesKey("last_time_sync")
         val prayerMethod = intPreferencesKey("prayer_method")
         val hanafiAsr = booleanPreferencesKey("hanafi_asr")
+        val ringLanguageAsked = stringPreferencesKey("ring_language_asked")
     }
 
     val settings: Flow<DiagSettings> = context.dataStore.data.map { it.toSettings() }
@@ -79,6 +82,7 @@ class SettingsRepository(private val context: Context) {
             lastTimeSyncMs = this[Keys.lastTimeSync],
             prayerMethod = this[Keys.prayerMethod],
             hanafiAsr = this[Keys.hanafiAsr] ?: false,
+            ringLanguageAsked = this[Keys.ringLanguageAsked],
         )
     }
 
@@ -103,6 +107,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setConnectOnStart(value: Boolean) = context.dataStore.edit { it[Keys.connectOnStart] = value }
+
+    suspend fun setRingLanguageAsked(value: String) = context.dataStore.edit { it[Keys.ringLanguageAsked] = value }
 
     suspend fun setAutoReconnect(value: Boolean) = context.dataStore.edit { it[Keys.autoReconnect] = value }
 
