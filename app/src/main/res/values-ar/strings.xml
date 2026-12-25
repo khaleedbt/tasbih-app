@@ -424,4 +424,14 @@
     <string name="ring_locate">تحديد مكان الخاتم</string>
     <string name="ring_locate_stop">إيقاف</string>
     <string name="ring_locate_hint">يهتز الخاتم حتى تضغط على زرّه</string>
+    <string name="upd_available">إصدار جديد %1$s</string>
+    <string name="upd_install">تحديث</string>
+    <string name="upd_downloading">جارٍ التنزيل… %1$d%%</string>
+    <string name="upd_installing">جارٍ التثبيت…</string>
+    <string name="upd_retry">إعادة المحاولة</string>
+    <string name="upd_failed">تعذّر: %1$s</string>
+    <string name="upd_version">إصدار التطبيق</string>
+    <string name="upd_check">التحقق من التحديثات</string>
+    <string name="upd_checking">جارٍ التحقق…</string>
+    <string name="upd_hint">سيطلب Android التأكيد. تبقى الأذكار والسجل والإعدادات محفوظة.</string>
 </resources>

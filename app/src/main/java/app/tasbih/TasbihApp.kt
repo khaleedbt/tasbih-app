@@ -66,12 +66,16 @@ class TasbihApp : Application() {
         app.tasbih.cloud.CloudSync(this, database, appScope, log) { app.tasbih.cloud.RingSettingsSnapshot.of(controller) }
     }
 
+    /** Автообновление приложения с сервера. */
+    val updater: app.tasbih.update.AppUpdater by lazy { app.tasbih.update.AppUpdater(this, appScope, log) }
+
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         log.persistTo(filesDir)
         ringTaps // начать запись нажатий сразу, до первого экрана
         cloud.start()
+        updater.start()
         // Уведомление на телефоне, когда цель зикра выполнена.
         val notifier = ZikrNotifier(this)
         appScope.launch { sessions.events.collect(notifier::onEvent) }

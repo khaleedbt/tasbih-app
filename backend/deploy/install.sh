@@ -18,6 +18,11 @@ id tasbih >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/n
 mkdir -p "$APP" "$DATA" "$BACKUPS"
 chown tasbih:tasbih "$DATA" "$BACKUPS"
 chmod 750 "$DATA" "$BACKUPS"
+# Сборки приложения для автообновления: пишет scripts/publish-release.sh без sudo, служба только читает.
+RELEASES=/srv/tasbih-releases
+mkdir -p "$RELEASES"
+chown "${SUDO_USER:-root}" "$RELEASES"
+chmod 755 "$RELEASES"
 
 echo "== Порт $PORT"
 if ! systemctl is-active --quiet tasbih-api && ss -ltn | grep -q ":$PORT "; then

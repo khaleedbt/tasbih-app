@@ -471,4 +471,14 @@
     <string name="ring_locate">Найти кольцо</string>
     <string name="ring_locate_stop">Остановить</string>
     <string name="ring_locate_hint">Кольцо вибрирует, пока не нажмёте кнопку на нём</string>
+    <string name="upd_available">Новая версия %1$s</string>
+    <string name="upd_install">Обновить</string>
+    <string name="upd_downloading">Скачивается… %1$d%%</string>
+    <string name="upd_installing">Установка…</string>
+    <string name="upd_retry">Повторить</string>
+    <string name="upd_failed">Не получилось: %1$s</string>
+    <string name="upd_version">Версия приложения</string>
+    <string name="upd_check">Проверить обновления</string>
+    <string name="upd_checking">Проверяю…</string>
+    <string name="upd_hint">Android спросит подтверждение. Зикры, история и настройки сохранятся.</string>
 </resources>

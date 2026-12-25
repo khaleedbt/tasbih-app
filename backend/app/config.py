@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # Сколько записей принимать за один запрос синхронизации (все коллекции вместе).
     sync_max_push: int = 2000
 
+    # Папка со сборками приложения: latest.json и tasbih-<versionCode>.apk. Пишет scripts/publish-release.sh.
+    releases_dir: Path = Path("/srv/tasbih-releases")
+
 
 settings = Settings()
 

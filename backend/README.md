@@ -148,3 +148,8 @@ cp .env.example .env            # и вписать TASBIH_SECRET_KEY
 - HTTPS через обратный прокси (nginx/Caddy).
 - Ограничение частоты `/auth/login`, `/auth/register` и `/auth/guest` на прокси: в самом сервере его нет.
 - Для нескольких процессов — PostgreSQL (`postgresql+asyncpg://...`, `pip install asyncpg`).
+
+## Обновление приложения
+
+`GET /app/latest` — последняя сборка (versionCode, versionName, url, sha256, size, notes), `GET /app/apk/<файл>` — сама сборка.
+Файлы лежат в `/srv/tasbih-releases` (создаёт `deploy/install.sh`). Выложить новую сборку с Mac: `scripts/publish-release.sh ["что нового"]` из корня репозитория приложения.

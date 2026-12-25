@@ -101,6 +101,7 @@ fun HomeScreen(app: TasbihApp, nav: Navigator) {
         }
 
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            UpdateBanner(app.updater, busy = session?.isOpen == true)
             val connected = link.phase == LinkPhase.READY
             val info = battery.deviceInfo?.takeIf { connected }
             val onRing = battery.ringCount?.takeIf { connected }

@@ -18,8 +18,11 @@ android {
         applicationId = "app.tasbih"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        // Номер версии — число коммитов: каждая новая сборка выше прошлой, автообновление её увидит.
+        val commits = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+            .standardOutput.asText.map { it.trim().toInt() }.getOrElse(1)
+        versionCode = commits
+        versionName = "0.4.$commits"
     }
 
     // Ключ и пароли лежат вне репозитория, в ~/.gradle/gradle.properties.

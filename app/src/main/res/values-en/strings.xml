@@ -396,4 +396,14 @@
     <string name="ring_locate">Locate ring</string>
     <string name="ring_locate_stop">Stop</string>
     <string name="ring_locate_hint">The ring vibrates until you press its button</string>
+    <string name="upd_available">New version %1$s</string>
+    <string name="upd_install">Update</string>
+    <string name="upd_downloading">Downloading… %1$d%%</string>
+    <string name="upd_installing">Installing…</string>
+    <string name="upd_retry">Retry</string>
+    <string name="upd_failed">Failed: %1$s</string>
+    <string name="upd_version">App version</string>
+    <string name="upd_check">Check for updates</string>
+    <string name="upd_checking">Checking…</string>
+    <string name="upd_hint">Android will ask you to confirm. Your zikrs, history and settings are kept.</string>
 </resources>
