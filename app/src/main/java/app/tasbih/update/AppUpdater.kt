@@ -240,7 +240,9 @@ class AppUpdater(
     }
 
     internal fun onInstallResult(status: Int, message: String?, confirm: Intent?) {
+        // Android может прислать ответ дважды: второй, когда установка уже не идёт, пропускаем.
         val release = (state.value as? UpdateState.Installing)?.release
+        if (release == null && status != PackageInstaller.STATUS_SUCCESS) return
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 log.info(LogSource.APP, "Обновление: Android спрашивает подтверждение")
