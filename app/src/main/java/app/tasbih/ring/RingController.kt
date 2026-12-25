@@ -271,6 +271,16 @@ class RingController(
         sendRaw(text)
     }
 
+    /** Вибрация каждые [every] нажатий; 0 — выключить. Запоминается в приложении и повторяется при подключении. */
+    fun setCountVibration(every: Int) {
+        if (every != 0 && every !in RingCommands.COUNT_VIBRATION_RANGE) return
+        if (link.value.phase != LinkPhase.READY) return
+        scope.launch { settingsRepo.setCountVibration(every) }
+        val text = RingCommands.countVibration(RingTimestamp.now(), every > 0, if (every > 0) every else 10)
+        log.info(source, "Изменение настройки: вибрация ${if (every > 0) "каждые $every" else "выкл"}")
+        sendRaw(text)
+    }
+
     /** Своя команда с экрана отладки; false — не отправлена (не P.. или запрещённая). */
     fun sendCustom(input: String): Boolean {
         val text = RingCommands.custom(input, RingTimestamp.now()) ?: run {
@@ -525,6 +535,7 @@ class RingController(
             }
             is RingMessage.PrayerReminderAck -> log.add(LogKind.PARSED, src, "Q23: кольцо приняло напоминания о намазах")
             is RingMessage.BrightnessAck -> log.add(LogKind.PARSED, src, "Q15: кольцо приняло яркость")
+            is RingMessage.CountVibrationAck -> log.add(LogKind.PARSED, src, "Q24: кольцо приняло вибрацию каждые N")
             is RingMessage.LanguageAck -> log.add(LogKind.PARSED, src, "Q16: кольцо приняло язык")
             is RingMessage.PrayerAck -> log.add(LogKind.PARSED, src, "Q09: кольцо приняло настройки намазов")
             is RingMessage.TimeSyncAck -> {
@@ -594,6 +605,13 @@ class RingController(
                 send(DiagCommand.CAPABILITIES) // настройки кольца (P13) — только чтение
                 kotlinx.coroutines.delay(500)
                 sendRaw(RingCommands.screenConfig(RingTimestamp.now())) // экран (P25) — только чтение
+                // Вибрация каждые N: кольцо её не сообщает, поэтому повторяем сохранённую (только если включена).
+                val every = settings.value.countVibration
+                if (every in RingCommands.COUNT_VIBRATION_RANGE) {
+                    kotlinx.coroutines.delay(500)
+                    log.info(source, "Повтор вибрации каждые $every после подключения")
+                    sendRaw(RingCommands.countVibration(RingTimestamp.now(), true, every))
+                }
                 kotlinx.coroutines.delay(500)
             }
             while (link.value.phase == LinkPhase.READY) {

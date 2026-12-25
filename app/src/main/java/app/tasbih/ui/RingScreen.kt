@@ -192,6 +192,11 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                     // В энергосбережении кольцо держит самую низкую яркость и менять её не даёт.
                     onClick = { editing = Edit.BRIGHTNESS }.takeIf { ready && ring.powerSave != true },
                 )
+                SettingRow(
+                    stringResource(R.string.ring_count_vibe),
+                    if (settings.countVibration > 0) stringResource(R.string.ring_count_vibe_every, settings.countVibration) else stringResource(R.string.off),
+                    onClick = { editing = Edit.COUNT_VIBE }.takeIf { ready },
+                )
                 ring.powerSave?.let { SettingRow(stringResource(R.string.ring_power_save), stringResource(if (it) R.string.on else R.string.off)) }
             }
             Text(
@@ -299,6 +304,9 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
         Edit.BRIGHTNESS -> BrightnessDialog(ring?.brightness, onDismiss = { editing = null }) { level ->
             controller.setBrightness(level)
         }
+        Edit.COUNT_VIBE -> CountVibrationDialog(settings.countVibration, onDismiss = { editing = null }) { n ->
+            controller.setCountVibration(n); editing = null
+        }
         Edit.FLIP -> AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(stringResource(R.string.flip_q)) },
@@ -323,7 +331,7 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
     }
 }
 
-private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, BRIGHTNESS, LANGUAGE, LOCATION, PRAYER_METHOD, ASR }
+private enum class Edit { REMINDER, GOAL, FLIP, SCREEN_OFF, BRIGHTNESS, LANGUAGE, LOCATION, PRAYER_METHOD, ASR, COUNT_VIBE }
 
 /** «сегодня в 14:02» / «18.12 в 09:30». */
 @Composable
@@ -556,6 +564,40 @@ private fun GoalDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) -> Un
             }
         },
         confirmButton = { TextButton(onClick = { value?.let(onSave) }, enabled = ok) { Text(stringResource(R.string.save), color = Palette.Green) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        containerColor = Palette.Surface,
+    )
+}
+
+/** Вибрация каждые N нажатий: выкл, готовые шаги или своё число. 0 — выключить. */
+@Composable
+private fun CountVibrationDialog(current: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var text by remember { mutableStateOf(if (current > 0) current.toString() else "") }
+    var off by remember { mutableStateOf(current == 0) }
+    val value = text.toIntOrNull()
+    val range = app.tasbih.protocol.RingCommands.COUNT_VIBRATION_RANGE
+    val ok = off || (value != null && value in range)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ring_count_vibe_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.ring_count_vibe_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Pill(stringResource(R.string.off), off) { off = true; text = "" }
+                    listOf(10, 33, 100).forEach { n -> Pill("$n", !off && text == "$n") { off = false; text = "$n" } }
+                }
+                Field(
+                    stringResource(R.string.mem_own_number), text, { v -> text = v.filter(Char::isDigit).take(4); off = text.isEmpty() },
+                    keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    error = if (!off && text.isNotEmpty() && !ok) stringResource(R.string.ring_count_vibe_range, range.first, range.last) else null,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(if (off) 0 else value ?: return@TextButton) }, enabled = ok) { Text(stringResource(R.string.save), color = Palette.Green) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         containerColor = Palette.Surface,
     )

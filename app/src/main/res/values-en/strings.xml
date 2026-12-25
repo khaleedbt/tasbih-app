@@ -386,4 +386,9 @@
         <item>Russian</item>
         <item>Malay</item>
     </string-array>
+    <string name="ring_count_vibe">Vibration</string>
+    <string name="ring_count_vibe_every">every %1$d</string>
+    <string name="ring_count_vibe_title">Vibrate every N presses</string>
+    <string name="ring_count_vibe_hint">The ring buzzes briefly whenever its counter is a multiple of N: at 33, 66, 99… Works without a session too.</string>
+    <string name="ring_count_vibe_range">From %1$d to %2$d</string>
 </resources>

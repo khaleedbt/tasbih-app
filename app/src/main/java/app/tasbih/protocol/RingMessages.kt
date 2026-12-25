@@ -145,6 +145,12 @@ sealed interface RingMessage {
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
+    /** Q24: кольцо приняло вибрацию каждые N нажатий (ответ на P24). */
+    data class CountVibrationAck(
+        override val raw: RawMessage,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
     /** Q15: кольцо приняло яркость (ответ на P15). */
     data class BrightnessAck(
         override val raw: RawMessage,

@@ -115,6 +115,19 @@ object RingCommands {
         return "P16,$timestamp,$index"
     }
 
+    /**
+     * Вибрация каждые [every] нажатий счётчика кольца (自定义计数提醒) → ответ Q24 без полей.
+     * Включить — «1#1#N», выключить — «0#0#N». Проверено: оба флага по отдельности тоже включают вибрацию;
+     * значение кольцо не сообщает.
+     */
+    fun countVibration(timestamp: String, enabled: Boolean, every: Int): String {
+        require(every in COUNT_VIBRATION_RANGE) { "шаг $every вне ${COUNT_VIBRATION_RANGE.first}..${COUNT_VIBRATION_RANGE.last}" }
+        val f = if (enabled) "1#1" else "0#0"
+        return "P24,$timestamp,$f#$every"
+    }
+
+    val COUNT_VIBRATION_RANGE = 2..9999
+
     /** Настройки экрана и намаза → ответ Q25 (только чтение). */
     fun screenConfig(timestamp: String) = "P25,$timestamp"
 

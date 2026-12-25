@@ -96,4 +96,12 @@ class RingCommandsTest {
         assertEquals(null, RingCommands.custom("Q13", "T"))
         assertEquals(null, RingCommands.custom("hello", "T"))
     }
+
+    @Test
+    fun countVibration() {
+        assertEquals("P24,T,1#1#33", RingCommands.countVibration("T", true, 33))
+        assertEquals("P24,T,0#0#10", RingCommands.countVibration("T", false, 10))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { RingCommands.countVibration("T", true, 1) }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { RingCommands.countVibration("T", true, 10_000) }
+    }
 }
