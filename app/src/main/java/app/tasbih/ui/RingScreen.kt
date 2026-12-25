@@ -139,6 +139,19 @@ private fun RingContent(app: TasbihApp, onDebug: () -> Unit) {
                     searching = true
                 }
             }
+            if (ready) {
+                val locating by controller.locating.collectAsStateWithLifecycle()
+                if (locating) {
+                    PrimaryButton(stringResource(R.string.ring_locate_stop), Modifier.fillMaxWidth(), onClick = controller::stopLocating)
+                    Text(
+                        stringResource(R.string.ring_locate_hint),
+                        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    SecondaryButton(stringResource(R.string.ring_locate), Modifier.fillMaxWidth(), onClick = controller::locateRing)
+                }
+            }
         }
 
         if (settings.lastAddress == null) {

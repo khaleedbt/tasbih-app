@@ -421,4 +421,7 @@
     <string name="ring_count_vibe_off_hint">لا يهتز الخاتم مع العدّ</string>
     <string name="ring_count_vibe_own">رقم آخر</string>
     <string name="ring_count_vibe_range">من %1$d إلى %2$d</string>
+    <string name="ring_locate">تحديد مكان الخاتم</string>
+    <string name="ring_locate_stop">إيقاف</string>
+    <string name="ring_locate_hint">يهتز الخاتم حتى تضغط على زرّه</string>
 </resources>

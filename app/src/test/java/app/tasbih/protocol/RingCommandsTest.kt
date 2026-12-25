@@ -104,4 +104,10 @@ class RingCommandsTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { RingCommands.countVibration("T", true, 1) }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { RingCommands.countVibration("T", true, 10_000) }
     }
+
+    @Test
+    fun findPhone() {
+        assertEquals("P04,T,1", RingCommands.findPhone("T", true))
+        assertEquals("P04,T,0", RingCommands.findPhone("T", false))
+    }
 }

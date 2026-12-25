@@ -468,4 +468,7 @@
     <string name="ring_count_vibe_off_hint">Кольцо не вибрирует по счёту</string>
     <string name="ring_count_vibe_own">своё</string>
     <string name="ring_count_vibe_range">От %1$d до %2$d</string>
+    <string name="ring_locate">Найти кольцо</string>
+    <string name="ring_locate_stop">Остановить</string>
+    <string name="ring_locate_hint">Кольцо вибрирует, пока не нажмёте кнопку на нём</string>
 </resources>

@@ -65,6 +65,8 @@ sealed interface RingCountEvent {
     data object LinkLost : RingCountEvent
 }
 
+private const val LOCATE_TIMEOUT_MS = 60_000L
+
 enum class DiagCommand(val code: String, val title: String) {
     DEVICE_INFO("P02", "Батарея и версия"),
     SNAPSHOT("P12", "Снимок счётчиков"),
@@ -108,6 +110,11 @@ class RingController(
 
     private val _latest = MutableStateFlow(LatestMessages())
     val latest: StateFlow<LatestMessages> = _latest.asStateFlow()
+
+    private val _locating = MutableStateFlow(false)
+    /** Кольцо сейчас вибрирует по «Найти кольцо» (P04,1), пока на нём не нажмут кнопку. */
+    val locating: StateFlow<Boolean> = _locating.asStateFlow()
+    private var locateTimeout: kotlinx.coroutines.Job? = null
 
     private val _lastSent = MutableStateFlow<String?>(null)
     val lastSent: StateFlow<String?> = _lastSent.asStateFlow()
@@ -269,6 +276,29 @@ class RingController(
             DiagCommand.CAPABILITIES -> RingCommands.capabilities(ts)
         }
         sendRaw(text)
+    }
+
+    /** «Найти кольцо»: кольцо вибрирует, пока не нажмут его кнопку; через [LOCATE_TIMEOUT_MS] — останавливаем сами. */
+    fun locateRing() {
+        if (link.value.phase != LinkPhase.READY) return
+        log.info(source, "Найти кольцо: вибрация до нажатия кнопки")
+        _locating.value = true
+        sendRaw(RingCommands.findPhone(RingTimestamp.now(), true))
+        locateTimeout?.cancel()
+        locateTimeout = scope.launch {
+            kotlinx.coroutines.delay(LOCATE_TIMEOUT_MS)
+            if (_locating.value) {
+                log.info(source, "Найти кольцо: за ${LOCATE_TIMEOUT_MS / 1000} с кнопку не нажали, останавливаем")
+                stopLocating()
+            }
+        }
+    }
+
+    fun stopLocating() {
+        locateTimeout?.cancel()
+        if (!_locating.value) return
+        _locating.value = false
+        if (link.value.phase == LinkPhase.READY) sendRaw(RingCommands.findPhone(RingTimestamp.now(), false))
     }
 
     /** Вибрация каждые [every] нажатий; 0 — выключить. Запоминается в приложении и повторяется при подключении. */
@@ -537,7 +567,11 @@ class RingController(
             is RingMessage.BrightnessAck -> log.add(LogKind.PARSED, src, "Q15: кольцо приняло яркость")
             is RingMessage.CountVibrationAck -> log.add(LogKind.PARSED, src, "Q24: кольцо приняло вибрацию каждые N")
             is RingMessage.FindPhoneAck -> log.add(LogKind.PARSED, src, "Q04: кольцо приняло «найти телефон»")
-            is RingMessage.FindPhoneStopped -> log.add(LogKind.PARSED, src, "R04: на кольце нажали кнопку, «найти телефон» остановлен")
+            is RingMessage.FindPhoneStopped -> {
+                log.add(LogKind.PARSED, src, "R04: на кольце нажали кнопку, «найти телефон» остановлен")
+                locateTimeout?.cancel()
+                _locating.value = false
+            }
             is RingMessage.LanguageAck -> log.add(LogKind.PARSED, src, "Q16: кольцо приняло язык")
             is RingMessage.PrayerAck -> log.add(LogKind.PARSED, src, "Q09: кольцо приняло настройки намазов")
             is RingMessage.TimeSyncAck -> {
@@ -632,6 +666,8 @@ class RingController(
 
     private fun onLinkLost() = withTracker {
         _taskOnConnect.value = null
+        locateTimeout?.cancel()
+        _locating.value = false
         emitCount(RingCountEvent.LinkLost)
         if (tracker.state.baseline != null) {
             tracker.markUncertain()
