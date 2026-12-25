@@ -119,7 +119,16 @@ class RingController(
     private val _taskOnConnect = MutableStateFlow<Long?>(null)
     val taskOnConnect: StateFlow<Long?> = _taskOnConnect.asStateFlow()
 
-    private val _countEvents = kotlinx.coroutines.flow.MutableSharedFlow<RingCountEvent>(extraBufferCapacity = 256)
+    // Как у кадров транспорта: после сна телефона приходит пачка в сотни Q07 (24.12 — 939 подряд).
+    private val _countEvents = kotlinx.coroutines.flow.MutableSharedFlow<RingCountEvent>(extraBufferCapacity = 8_192)
+    private var droppedCountEvents = 0
+
+    /** Событие счёта; если очередь полна — пишем в журнал (каждое сотое), чтобы потеря была видна. */
+    private fun emitCount(e: RingCountEvent) {
+        if (!_countEvents.tryEmit(e) && droppedCountEvents++ % 100 == 0) {
+            log.warn(source, "Очередь событий счёта полна: событие потеряно (всего $droppedCountEvents)")
+        }
+    }
     val countEvents: kotlinx.coroutines.flow.SharedFlow<RingCountEvent> = _countEvents
 
     /** Устройство, к которому нужно держать соединение (null — пользователь отключился). */
@@ -307,7 +316,7 @@ class RingController(
             else -> return false
         }
         log.info(source, if (goal != null) "Задание на кольце: цель $goal" else "Снимаю задание на кольце")
-        _countEvents.tryEmit(RingCountEvent.Rebase)
+        emitCount(RingCountEvent.Rebase)
         sendRaw(text)
         return true
     }
@@ -474,7 +483,7 @@ class RingController(
                 // Q12 даёт исходное значение до первого нажатия.
                 val count = msg.count
                 if (count != null && _taskOnConnect.value == null) _taskOnConnect.value = msg.taskCount ?: 0
-                if (count != null) _countEvents.tryEmit(RingCountEvent.Count(count + (msg.taskCount ?: 0), null, fromSnapshot = true, base = count))
+                if (count != null) emitCount(RingCountEvent.Count(count + (msg.taskCount ?: 0), null, fromSnapshot = true, base = count))
                 if (count != null && tracker.state.status == CounterTracker.Status.WAITING_BASELINE) {
                     val event = tracker.onReading(CounterReading(count, null))
                     _trackerState.value = tracker.state
@@ -503,7 +512,7 @@ class RingController(
             }
             is RingMessage.TaskDone -> {
                 log.add(LogKind.PARSED, src, "Q20: задание выполнено, цель ${msg.goal ?: "?"}, taskId ${msg.taskId ?: "?"}, ${msg.start ?: "?"} → ${msg.end ?: "?"}")
-                if (msg.goal != null && msg.taskId == ZIKR_TASK_ID) _countEvents.tryEmit(RingCountEvent.TaskDone(msg.goal, msg.taskId))
+                if (msg.goal != null && msg.taskId == ZIKR_TASK_ID) emitCount(RingCountEvent.TaskDone(msg.goal, msg.taskId))
             }
             is RingMessage.TaskReply -> {
                 _latest.value = _latest.value.copy(taskReply = msg)
@@ -531,7 +540,7 @@ class RingController(
                 (msg.dailyTotal?.let { ", за день $it" } ?: ""),
         )
         msg.count?.let { count ->
-            _countEvents.tryEmit(RingCountEvent.Count(count + (msg.taskCount ?: 0), msg.tick, fromSnapshot = false, base = count))
+            emitCount(RingCountEvent.Count(count + (msg.taskCount ?: 0), msg.tick, fromSnapshot = false, base = count))
             val event = tracker.onReading(CounterReading(count, msg.channel))
             _trackerState.value = tracker.state
             log.add(LogKind.PARSED, src, "Подсчёт: ${describe(event)}")
@@ -549,7 +558,7 @@ class RingController(
     private fun onLinkReady() {
         ackPolicy.reset()
         _taskOnConnect.value = null
-        _countEvents.tryEmit(RingCountEvent.LinkReady)
+        emitCount(RingCountEvent.LinkReady)
         scope.launch {
             kotlinx.coroutines.delay(300)
             log.info(source, "Запрос текущего счёта (P12) после подключения")
@@ -582,7 +591,7 @@ class RingController(
 
     private fun onLinkLost() = withTracker {
         _taskOnConnect.value = null
-        _countEvents.tryEmit(RingCountEvent.LinkLost)
+        emitCount(RingCountEvent.LinkLost)
         if (tracker.state.baseline != null) {
             tracker.markUncertain()
             log.warn(source, "Связь прервалась: подсчёт на паузе до подтверждения новой точки отсчёта")

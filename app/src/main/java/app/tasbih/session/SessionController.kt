@@ -153,6 +153,8 @@ class SessionController(
 
     // ------------------------------------------------------------------ кольцо
 
+    private var lastIdleSaveAt = 0L
+
     private suspend fun onRing(e: RingCountEvent) {
         if (e is RingCountEvent.Rebase) {
             mutex.withLock { reconciler.expectRebase() }
@@ -179,8 +181,20 @@ class SessionController(
             val change = reconciler.onCount(e.value, e.base)
             val s = _current.value ?: return@withLock
             if (s.status != SessionStatus.ACTIVE) {
-                // На паузе повторения не считаются, но точку отсчёта двигаем, чтобы не было скачка.
-                if (s.ringLastCount != e.value) save(s.copy(ringLastCount = e.value))
+                // Вне занятия повторения не считаются, но точку отсчёта двигаем, чтобы не было скачка.
+                // В базу — только для паузы (после перезапуска с ней сверяется кольцо) и не чаще раза в 2 с:
+                // 24.12 после конца занятия каждое из 939 нажатий свободного счёта писалось в базу,
+                // очередь событий переполнилась, и 11 нажатий попали в следующее занятие.
+                if (s.ringLastCount != e.value) {
+                    val moved = s.copy(ringLastCount = e.value)
+                    val t = now()
+                    if (s.status == SessionStatus.PAUSED && t - lastIdleSaveAt >= 2_000) {
+                        lastIdleSaveAt = t
+                        save(moved)
+                    } else {
+                        _current.value = moved
+                    }
+                }
                 return@withLock
             }
             when (change) {
