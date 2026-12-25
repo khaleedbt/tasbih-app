@@ -94,7 +94,9 @@ class AppUpdater(
                 val wait = last + CHECK_EVERY_MS - System.currentTimeMillis()
                 if (wait > 0) delay(wait)
                 check(manual = false)
-                delay(CHECK_EVERY_MS)
+                job?.join()
+                // Не дошли до сервера (нет сети, не нашёлся адрес) — повторить скоро, а не через 6 ч.
+                if (prefs.getLong(KEY_CHECKED, 0L) < System.currentTimeMillis() - RETRY_MS) delay(RETRY_MS)
             }
         }
     }
@@ -265,6 +267,7 @@ class AppUpdater(
 
     companion object {
         const val CHECK_EVERY_MS = 6 * 3600_000L
+        const val RETRY_MS = 15 * 60_000L
         private const val KEY_CHECKED = "checked_at"
         internal const val EXTRA_VERSION = "version"
     }
