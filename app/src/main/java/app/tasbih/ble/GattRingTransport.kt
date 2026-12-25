@@ -213,6 +213,25 @@ class GattRingTransport(
         }
     }
 
+    override suspend fun probe(uuid: UUID, command: String): SendResult {
+        val g = gatt
+        if (g == null || _state.value.phase != LinkPhase.READY) return sendFail(command, "нет подключения")
+        val c = findCharacteristic(g.services.orEmpty(), uuid) ?: return sendFail(command, "нет характеристики $uuid")
+        val bytes = try {
+            RingCommands.encode(command)
+        } catch (e: IllegalArgumentException) {
+            return sendFail(command, e.message ?: "некорректная команда")
+        }
+        // С ответом, если характеристика это умеет: статус записи сам по себе что-то скажет.
+        val withResponse = c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+        log.add(LogKind.TX, LogSource.BLE, "ПРОБА → ${uuid.toString().substring(4, 8)}: $command", bytes.toHex())
+        val r = runOp(Op.WRITE_CHARACTERISTIC, WRITE_TIMEOUT_MS) { writeCharacteristicCompat(g, c, bytes, withResponse) }
+        return if (r.ok) {
+            info("Проба ${uuid.toString().substring(4, 8)}: запись принята (status=${r.status}, ${if (withResponse) "с ответом" else "без ответа"})")
+            SendResult.Sent
+        } else sendFail(command, "проба ${uuid.toString().substring(4, 8)}: ${describe(r)}")
+    }
+
     private fun sendFail(command: String, reason: String): SendResult {
         error("Не отправлено «$command»: $reason")
         return SendResult.Failed(reason)
@@ -279,8 +298,10 @@ class GattRingTransport(
         }
 
     @Suppress("DEPRECATION")
-    private fun writeCharacteristicCompat(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray): Boolean {
-        val type = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+    private fun writeCharacteristicCompat(
+        g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, withResponse: Boolean = false,
+    ): Boolean {
+        val type = if (withResponse) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val code = g.writeCharacteristic(c, value, type)
             if (code != BluetoothStatusCodes.SUCCESS) warn("writeCharacteristic вернул код $code")

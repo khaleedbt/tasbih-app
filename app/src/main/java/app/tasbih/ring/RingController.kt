@@ -271,6 +271,16 @@ class RingController(
         sendRaw(text)
     }
 
+    /** Проба неизвестной характеристики: безобидный запрос P13 туда вместо d004. Ответ, если будет, придёт в d002. */
+    fun probeCharacteristic(uuid: java.util.UUID) {
+        val text = RingCommands.capabilities(RingTimestamp.now())
+        log.warn(LogSource.APP, "ПРОБА: $text в ${uuid.toString().substring(4, 8)}")
+        scope.launch {
+            _lastSent.value = text
+            transport.probe(uuid, text)
+        }
+    }
+
     /** Экспериментальная операция: P07 с tick 0 (не из штатного обмена). */
     fun sendExperimentalP07Zero() {
         log.warn(LogSource.APP, "ЭКСПЕРИМЕНТ: отправка P07 с tick 0")

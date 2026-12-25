@@ -103,6 +103,10 @@ fun RingTab(controller: RingController) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = { confirmP07Zero = true }, enabled = ready) { Text("Эксперимент: P07 с tick 0") }
+                FlowButtons {
+                    OutlinedButton(onClick = { controller.probeCharacteristic(RingUuids.UNKNOWN_D001) }, enabled = ready) { Text("Проба: P13 → d001") }
+                    OutlinedButton(onClick = { controller.probeCharacteristic(RingUuids.UNKNOWN_D003) }, enabled = ready) { Text("Проба: P13 → d003") }
+                }
                 KeyValue("Последняя команда", lastSent, mono = true)
             }
         }
