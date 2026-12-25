@@ -298,7 +298,6 @@
     <string name="sess_hint_connecting">Подключение к кольцу… Пока можно нажимать на экран</string>
     <string name="sess_hint_tap">Нажимайте в любом месте экрана</string>
     <string name="sess_step">Зикр %1$d из %2$d</string>
-    <string name="sess_total" translatable="false">%1$d / %2$d</string>
     <string name="sess_next_label">Далее</string>
     <string name="continue_">Продолжить</string>
     <string name="pause">Пауза</string>

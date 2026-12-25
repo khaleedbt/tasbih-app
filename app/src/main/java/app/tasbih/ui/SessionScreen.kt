@@ -14,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -308,29 +307,14 @@ private fun Counter(
     }
 }
 
-/** Полоска из отрезков — по одному на зикр, заполнение = набрано; под ней «Зикр 2 из 11» и «всего 150 / 1100». */
+/** «Зикр 2 из 11» под заголовком. */
 @Composable
 private fun SequenceProgress(s: Session) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            s.items.forEach { item ->
-                val f = (item.counted.toFloat() / item.target).coerceIn(0f, 1f)
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(Palette.GreenSoft)) {
-                    Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(Palette.Green))
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Text(
-                stringResource(R.string.sess_step, s.currentIndex + 1, s.items.size),
-                style = MaterialTheme.typography.bodyMedium, color = Palette.Ink, modifier = Modifier.weight(1f),
-            )
-            Text(
-                stringResource(R.string.sess_total, s.totalCounted, s.totalTarget),
-                style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
-            )
-        }
-    }
+    Text(
+        stringResource(R.string.sess_step, s.currentIndex + 1, s.items.size),
+        style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
+        modifier = Modifier.padding(horizontal = 24.dp),
+    )
 }
 
 /** Следующий зикр: подпись, текст (направление по содержимому — арабский справа налево) и отдельная плашка «×150». */
@@ -343,26 +327,36 @@ private fun NextCard(label: String, target: Int) {
             .clip(RoundedCornerShape(18.dp))
             .border(1.dp, Palette.Line, RoundedCornerShape(18.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.sess_next_label), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+        // «Далее» и текст зикра — по общей базовой линии (у арабского шрифта строка выше); плашка — по центру.
+        Text(
+            stringResource(R.string.sess_next_label),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Palette.Muted,
+            modifier = Modifier.alignByBaseline(),
+        )
         Spacer(Modifier.width(12.dp))
-        // Текст прижат к плашке: Box выравнивает по направлению экрана, сам текст — по своему содержимому.
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                color = Palette.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        // Сразу за «Далее»: выравнивание по стороне экрана, а не по направлению самого текста.
+        val ltr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+            color = Palette.Ink,
+            textAlign = if (ltr) TextAlign.Left else TextAlign.Right,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).alignByBaseline(),
+        )
         Spacer(Modifier.width(10.dp))
         Text(
             "×$target",
             style = MaterialTheme.typography.titleMedium,
             color = Palette.Green,
-            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Palette.GreenSoft).padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier
+                .align(Alignment.CenterVertically)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Palette.GreenSoft)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
