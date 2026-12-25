@@ -145,6 +145,18 @@ sealed interface RingMessage {
         override val problems: List<String> = emptyList(),
     ) : RingMessage
 
+    /** Q04: кольцо приняло P04 (режим «найти телефон»: значок телефона и вибрация до нажатия кнопки). */
+    data class FindPhoneAck(
+        override val raw: RawMessage,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
+    /** R04: на кольце нажали кнопку и остановили режим «найти телефон». */
+    data class FindPhoneStopped(
+        override val raw: RawMessage,
+        override val problems: List<String> = emptyList(),
+    ) : RingMessage
+
     /** Q24: кольцо приняло вибрацию каждые N нажатий (ответ на P24). */
     data class CountVibrationAck(
         override val raw: RawMessage,

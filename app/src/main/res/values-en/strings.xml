@@ -389,7 +389,7 @@
     <string name="ring_count_vibe">Vibration</string>
     <string name="ring_count_vibe_every">every %1$d</string>
     <string name="ring_count_vibe_title">Vibration</string>
-    <string name="ring_count_vibe_hint">The ring buzzes at %1$d, %2$d, %3$d…</string>
+    <string name="ring_count_vibe_hint">The ring buzzes at %1$d, %2$d, %3$d… — only when counting without a goal: in a session with a goal it buzzes at the end.</string>
     <string name="ring_count_vibe_off_hint">The ring does not buzz on count</string>
     <string name="ring_count_vibe_own">own</string>
     <string name="ring_count_vibe_range">From %1$d to %2$d</string>

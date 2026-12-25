@@ -536,6 +536,8 @@ class RingController(
             is RingMessage.PrayerReminderAck -> log.add(LogKind.PARSED, src, "Q23: кольцо приняло напоминания о намазах")
             is RingMessage.BrightnessAck -> log.add(LogKind.PARSED, src, "Q15: кольцо приняло яркость")
             is RingMessage.CountVibrationAck -> log.add(LogKind.PARSED, src, "Q24: кольцо приняло вибрацию каждые N")
+            is RingMessage.FindPhoneAck -> log.add(LogKind.PARSED, src, "Q04: кольцо приняло «найти телефон»")
+            is RingMessage.FindPhoneStopped -> log.add(LogKind.PARSED, src, "R04: на кольце нажали кнопку, «найти телефон» остановлен")
             is RingMessage.LanguageAck -> log.add(LogKind.PARSED, src, "Q16: кольцо приняло язык")
             is RingMessage.PrayerAck -> log.add(LogKind.PARSED, src, "Q09: кольцо приняло настройки намазов")
             is RingMessage.TimeSyncAck -> {
