@@ -336,14 +336,14 @@ private fun NextCard(label: String, target: Int) {
             modifier = Modifier.alignByBaseline(),
         )
         Spacer(Modifier.width(12.dp))
-        // Сразу за «Далее»: выравнивание по стороне экрана, а не по направлению самого текста.
+        // Прижат к плашке «×N» (по стороне экрана, а не по направлению самого текста); длинный — до двух строк.
         val ltr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
         Text(
             label,
             style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
             color = Palette.Ink,
-            textAlign = if (ltr) TextAlign.Left else TextAlign.Right,
-            maxLines = 1,
+            textAlign = if (ltr) TextAlign.Right else TextAlign.Left,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).alignByBaseline(),
         )
