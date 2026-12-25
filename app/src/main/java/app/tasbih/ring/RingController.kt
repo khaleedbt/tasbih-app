@@ -271,6 +271,17 @@ class RingController(
         sendRaw(text)
     }
 
+    /** Своя команда с экрана отладки; false — не отправлена (не P.. или запрещённая). */
+    fun sendCustom(input: String): Boolean {
+        val text = RingCommands.custom(input, RingTimestamp.now()) ?: run {
+            log.warn(LogSource.APP, "Своя команда «$input» не отправлена: не P.. или запрещена")
+            return false
+        }
+        log.warn(LogSource.APP, "СВОЯ КОМАНДА: $text")
+        sendRaw(text)
+        return true
+    }
+
     /** Проба неизвестной характеристики: безобидный запрос P13 туда вместо d004. Ответ, если будет, придёт в d002. */
     fun probeCharacteristic(uuid: java.util.UUID) {
         val text = RingCommands.capabilities(RingTimestamp.now())

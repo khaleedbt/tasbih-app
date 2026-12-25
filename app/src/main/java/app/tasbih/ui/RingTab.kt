@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +52,7 @@ fun RingTab(controller: RingController) {
     val settings by controller.settings.collectAsStateWithLifecycle()
     val lastSent by controller.lastSent.collectAsStateWithLifecycle()
     var confirmP07Zero by remember { mutableStateOf(false) }
+    var custom by rememberSaveable { mutableStateOf("") }
     var showServices by rememberSaveable { mutableStateOf(false) }
 
     val ready = link.phase == LinkPhase.READY
@@ -106,6 +108,14 @@ fun RingTab(controller: RingController) {
                 FlowButtons {
                     OutlinedButton(onClick = { controller.probeCharacteristic(RingUuids.UNKNOWN_D001) }, enabled = ready) { Text("Проба: P13 → d001") }
                     OutlinedButton(onClick = { controller.probeCharacteristic(RingUuids.UNKNOWN_D003) }, enabled = ready) { Text("Проба: P13 → d003") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = custom, onValueChange = { custom = it }, singleLine = true,
+                        label = { Text("Своя команда, без метки времени") }, placeholder = { Text("P24,1#1#10") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(onClick = { controller.sendCustom(custom) }, enabled = ready && custom.isNotBlank()) { Text("Отправить") }
                 }
                 KeyValue("Последняя команда", lastSent, mono = true)
             }

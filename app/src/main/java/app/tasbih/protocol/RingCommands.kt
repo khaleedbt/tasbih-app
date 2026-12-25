@@ -118,6 +118,22 @@ object RingCommands {
     /** Настройки экрана и намаза → ответ Q25 (только чтение). */
     fun screenConfig(timestamp: String) = "P25,$timestamp"
 
+    /** Команды, которые с экрана отладки не отправляются: перезагрузка, сброс, удаление, ключ, SOS, выгрузка истории. */
+    val FORBIDDEN = setOf("P06", "P10", "P30", "P50", "P57", "P66")
+
+    /**
+     * Своя команда с экрана отладки: «P24,1#1#10» → «P24,<ts>,1#1#10» (метку времени ставим сами).
+     * null — если это не команда P.. или она в [FORBIDDEN].
+     */
+    fun custom(input: String, timestamp: String): String? {
+        val t = input.trim().replace(" ", "")
+        val m = Regex("^(P\\d{2})(?:,(.*))?$").matchEntire(t) ?: return null
+        val code = m.groupValues[1]
+        if (code in FORBIDDEN) return null
+        val rest = m.groupValues[2]
+        return if (rest.isEmpty()) "$code,$timestamp" else "$code,$timestamp,$rest"
+    }
+
     fun encode(command: String): ByteArray {
         require(command.none { it == '\n' || it == '\r' || it == '\u0000' }) {
             "Команда не должна содержать перевод строки или NUL"

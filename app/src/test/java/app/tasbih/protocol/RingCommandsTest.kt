@@ -86,4 +86,14 @@ class RingCommandsTest {
         assertEquals("P19,20260101120000000,1,33,1,2,0,0,0", RingCommands.startTask("20260101120000000", 33, 1))
         assertEquals("P19,20260101120000000,0,33,1,2,0,0,0", RingCommands.stopTask("20260101120000000", 33, 1))
     }
+
+    @Test
+    fun customInsertsTimestampAndBlocksDangerous() {
+        assertEquals("P24,T,1#1#10", RingCommands.custom(" P24, 1#1#10 ", "T"))
+        assertEquals("P20,T", RingCommands.custom("P20", "T"))
+        assertEquals(null, RingCommands.custom("P10,aa", "T"))
+        assertEquals(null, RingCommands.custom("P66,1", "T"))
+        assertEquals(null, RingCommands.custom("Q13", "T"))
+        assertEquals(null, RingCommands.custom("hello", "T"))
+    }
 }
