@@ -416,7 +416,9 @@
     </string-array>
     <string name="ring_count_vibe">الاهتزاز</string>
     <string name="ring_count_vibe_every">كل %1$d</string>
-    <string name="ring_count_vibe_title">الاهتزاز كل N ضغطة</string>
-    <string name="ring_count_vibe_hint">يهتز الخاتم قليلًا كلما كان العدّاد من مضاعفات N: عند 33 و66 و99… ويعمل دون جلسة أيضًا.</string>
+    <string name="ring_count_vibe_title">الاهتزاز</string>
+    <string name="ring_count_vibe_hint">يهتز الخاتم عند %1$d و%2$d و%3$d…</string>
+    <string name="ring_count_vibe_off_hint">لا يهتز الخاتم مع العدّ</string>
+    <string name="ring_count_vibe_own">رقم آخر</string>
     <string name="ring_count_vibe_range">من %1$d إلى %2$d</string>
 </resources>

@@ -463,7 +463,9 @@
     <string name="scan_no_permission">Нет разрешения на сканирование</string>
     <string name="ring_count_vibe">Вибрация</string>
     <string name="ring_count_vibe_every">каждые %1$d</string>
-    <string name="ring_count_vibe_title">Вибрация каждые N нажатий</string>
-    <string name="ring_count_vibe_hint">Кольцо коротко вибрирует, когда его счётчик кратен N: на 33, 66, 99… Работает и без занятия.</string>
+    <string name="ring_count_vibe_title">Вибрация</string>
+    <string name="ring_count_vibe_hint">Кольцо вибрирует на %1$d, %2$d, %3$d…</string>
+    <string name="ring_count_vibe_off_hint">Кольцо не вибрирует по счёту</string>
+    <string name="ring_count_vibe_own">своё</string>
     <string name="ring_count_vibe_range">От %1$d до %2$d</string>
 </resources>

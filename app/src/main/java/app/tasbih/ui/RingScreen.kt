@@ -569,35 +569,55 @@ private fun GoalDialog(current: Int?, onDismiss: () -> Unit, onSave: (Int) -> Un
     )
 }
 
-/** Вибрация каждые N нажатий: выкл, готовые шаги или своё число. 0 — выключить. */
+/** Вибрация каждые N нажатий: переключатель, готовые шаги в одну строку и «своё». 0 — выключить. */
 @Composable
 private fun CountVibrationDialog(current: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
-    var text by remember { mutableStateOf(if (current > 0) current.toString() else "") }
-    var off by remember { mutableStateOf(current == 0) }
-    val value = text.toIntOrNull()
+    val presets = listOf(33, 66, 99, 100)
     val range = app.tasbih.protocol.RingCommands.COUNT_VIBRATION_RANGE
-    val ok = off || (value != null && value in range)
+    var on by remember { mutableStateOf(current > 0) }
+    var own by remember { mutableStateOf(current > 0 && current !in presets) }
+    var text by remember { mutableStateOf((if (current > 0) current else 33).toString()) }
+    val value = text.toIntOrNull()
+    val ok = !on || (value != null && value in range)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.ring_count_vibe_title)) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.ring_count_vibe_title), Modifier.weight(1f))
+                Switch(checked = on, onCheckedChange = { on = it }, colors = SwitchDefaults.colors(checkedTrackColor = Palette.Green))
+            }
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.ring_count_vibe_hint), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Pill(stringResource(R.string.off), off) { off = true; text = "" }
-                    listOf(10, 33, 100).forEach { n -> Pill("$n", !off && text == "$n") { off = false; text = "$n" } }
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    presets.forEach { n ->
+                        Pill("$n", on && !own && text == "$n", Modifier.weight(1f), horizontalPadding = 0.dp) {
+                            on = true; own = false; text = "$n"
+                        }
+                    }
+                    Pill(stringResource(R.string.ring_count_vibe_own), on && own, Modifier.weight(1.3f), horizontalPadding = 0.dp) {
+                        on = true; own = true
+                    }
                 }
-                Field(
-                    stringResource(R.string.mem_own_number), text, { v -> text = v.filter(Char::isDigit).take(4); off = text.isEmpty() },
-                    keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                    error = if (!off && text.isNotEmpty() && !ok) stringResource(R.string.ring_count_vibe_range, range.first, range.last) else null,
+                if (on && own) {
+                    Field(
+                        stringResource(R.string.mem_own_number), text, { v -> text = v.filter(Char::isDigit).take(4) },
+                        keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        error = if (!ok) stringResource(R.string.ring_count_vibe_range, range.first, range.last) else null,
+                    )
+                }
+                Text(
+                    if (on && value != null && value in range) stringResource(R.string.ring_count_vibe_hint, value, value * 2, value * 3)
+                    else stringResource(R.string.ring_count_vibe_off_hint),
+                    style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(if (off) 0 else value ?: return@TextButton) }, enabled = ok) { Text(stringResource(R.string.save), color = Palette.Green) } },
+        confirmButton = {
+            TextButton(onClick = { onSave(if (!on) 0 else value ?: return@TextButton) }, enabled = ok) {
+                Text(stringResource(R.string.save), color = Palette.Green)
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         containerColor = Palette.Surface,
     )
